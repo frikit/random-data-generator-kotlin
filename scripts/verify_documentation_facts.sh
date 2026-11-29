@@ -120,12 +120,15 @@ PYTHON
 
 # The consumer examples default to the development line, coreVersion and, where they use the java modules,
 # javaVersion.
+# examples/kotlin-maven uses core only, so it names no version of these modules.
 for example_file in \
     "examples/kotlin-gradle/build.gradle.kts" \
     "examples/kotlin-maven/pom.xml" \
     "examples/kotlin-maven-integrations/pom.xml" \
     "examples/kotlin-android/build.gradle.kts"; do
-    grep -Fq "${DEVELOPMENT_VERSION}" "${REPO_ROOT}/${example_file}" || fail "${example_file} does not use developmentVersion ${DEVELOPMENT_VERSION}"
+    if [[ "${example_file}" != "examples/kotlin-maven/pom.xml" ]]; then
+        grep -Fq "${DEVELOPMENT_VERSION}" "${REPO_ROOT}/${example_file}" || fail "${example_file} does not use developmentVersion ${DEVELOPMENT_VERSION}"
+    fi
     grep -Fq "${CORE_VERSION}" "${REPO_ROOT}/${example_file}" || fail "${example_file} does not use coreVersion ${CORE_VERSION}"
 done
 for example_file in "examples/kotlin-maven-integrations/pom.xml" "examples/kotlin-android/build.gradle.kts"; do

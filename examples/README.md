@@ -46,6 +46,7 @@ Each example's README lists what its tests show.
 - Kotlin + Android: `examples/kotlin-android` — local unit tests of two Android library modules, one with JUnit 4
   and one with the JUnit extension of random-data-generator-java
 
-`scripts/verify_examples_central.sh` runs the Kotlin Maven, Kotlin Maven integration and Kotlin Gradle examples
-against a published release on Maven Central, without Maven local; see the
+`scripts/verify_examples_central.sh` runs the Kotlin Maven, Kotlin Maven integration and Kotlin Gradle examples,
+and the Android example when an Android SDK is set, against a published release on Maven Central, without Maven
+local; see the
 [release runbook](../docs/release-runbook.md#post-release).
