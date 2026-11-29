@@ -8,7 +8,7 @@ Use the embedded defaults only for repo-local Maven-local checks. For published 
 explicitly.
 
 Two Android library modules use random-data-generator in their local unit tests (`src/test`), which Gradle runs on a
-JVM on the build machine, not on a device. They are built with the Android Gradle plugin 9.5.2 and its built-in
+JVM on the build machine, not on a device. They are built with the Android Gradle plugin 9.5.3 and its built-in
 Kotlin, with the Kotlin Gradle plugin 2.2.10 that it brings, against `compileSdk` 36, and compile Java and Kotlin for
 JVM target 17. The Kotlin DSL is compiled for Kotlin 2.2 and JVM target 17 so that this Kotlin can read it and inline
 its functions. The build sets no Java toolchain, so the tests run on the Java that runs Gradle, which must be Java 17

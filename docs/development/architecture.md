@@ -28,7 +28,7 @@ Both build files, `kotlin-dsl/build.gradle.kts` and `kotest-extensions/build.gra
   if it targets 17 too.
 - **Kotlin 2.2.** The language and API version are 2.2, and `coreLibrariesVersion` makes the published
   `kotlin-stdlib` dependency, and the DSL's `kotlin-reflect`, 2.2.21, so the Kotlin 2.2 compiler that the Android
-  Gradle plugin 9.5.2 brings can read the modules. The Kotlin Gradle plugin itself is newer; its version is `kotlin` in
+  Gradle plugin 9.5.3 brings can read the modules. The Kotlin Gradle plugin itself is newer; its version is `kotlin` in
   `gradle/libs.versions.toml`.
 - **Explicit API.** `explicitApi()` makes every public declaration state its visibility and return type, so nothing
   becomes public API by default.
