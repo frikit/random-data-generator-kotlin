@@ -52,7 +52,7 @@ core release that changes them.
 Every module runs on Java 17, and every release of a major line keeps it there: the build compiles each module for
 JVM target 17 against the Java 17 API, and CI runs its tests on Java 17 and runs the Android example with Gradle on
 Java 17. Likewise, a minor or patch release keeps the Kotlin language and API version 2.2, which the Kotlin compiler of
-the Android Gradle plugin 9.5.2 reads. Building random-data-generator-kotlin itself needs JDK 21 or later.
+the Android Gradle plugin 9.5.3 reads. Building random-data-generator-kotlin itself needs JDK 21 or later.
 
 ## Where to look
 
