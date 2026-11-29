@@ -1,0 +1,150 @@
+# Architecture
+
+A map of the code for contributors who are about to change it. It names the types that matter and where they live,
+so you can find the closest existing example before you write anything. Paths are relative to the repository root.
+
+## Modules
+
+| Module | Artifact | Package | JPMS name |
+| --- | --- | --- | --- |
+| `kotlin-dsl` | `random-data-generator-kotlin-dsl` | `io.github.frikit.rdg.dsl` | `io.github.frikit.rdg.kotlin.dsl` |
+| `kotest-extensions` | `random-data-generator-kotest-extensions` | `io.github.frikit.rdg.kotest` | `io.github.frikit.rdg.kotest` |
+
+The published modules are listed in `publishedModules` in `gradle.properties`. That list drives publishing, SBOMs,
+the API check, the coverage floors, the module-boundary check and `scripts/verify_examples_local.sh`, and the root
+`build.gradle.kts` fails when `kotlinApiModules` or `coverageFloors` does not list exactly those modules. Adding a
+published module needs the owner's approval.
+
+No module has a `module-info.java`. Each jar is an automatic module whose `Automatic-Module-Name` is set in
+`buildSrc/src/main/kotlin/rdg-publishing-conventions.gradle.kts`, which also holds the POM of each module. The DSL's
+JPMS name differs from its package, so keep both as they are.
+
+## How the modules are compiled
+
+Both build files, `kotlin-dsl/build.gradle.kts` and `kotest-extensions/build.gradle.kts`, set the same options:
+
+- **Java 17.** The compiler runs on the JDK 21 toolchain and writes bytecode for JVM target 17 against the Java 17
+  API (`-Xjdk-release=17`). Android modules usually compile for JVM target 17, and they can inline this code only
+  if it targets 17 too.
+- **Kotlin 2.2.** The language and API version are 2.2, and `coreLibrariesVersion` makes the published
+  `kotlin-stdlib` dependency, and the DSL's `kotlin-reflect`, 2.2.21, so the Kotlin 2.2 compiler that the Android
+  Gradle plugin 9.5.2 brings can read the modules. The Kotlin Gradle plugin itself is newer; its version is `kotlin` in
+  `gradle/libs.versions.toml`.
+- **Explicit API.** `explicitApi()` makes every public declaration state its visibility and return type, so nothing
+  becomes public API by default.
+
+The tests run on the toolchain's Java 21 unless `-PtestJavaVersion` names another Java; the root
+`build.gradle.kts` wires it to both modules' test tasks, and each test task logs the Java it runs on.
+
+## How the modules use core
+
+Both modules depend on `random-data-generator-core` through their `api` configuration, at `coreVersion` from
+`gradle.properties`, so users receive core with them. They call only the packages that core's module descriptor
+exports, never `io.github.frikit.rdg.internal`. What a module needs from core that core does not offer is a change
+to core first.
+
+Core has no Kotlin dependency. What object generation needs to know about Kotlin classes, it gets through its
+`ObjectConstructionAdapter` service interface, which the DSL module implements.
+
+Until core is on Maven Central, the core jar comes from Maven local: `scripts/install_core.sh` builds the commit that
+`coreRevision` names, and `settings.gradle.kts` refuses any other jar.
+[Dependency reproducibility](dependency-reproducibility.md#moving-the-pinned-core) describes the pin.
+
+## kotlin-dsl
+
+`kotlin-dsl/src/main/kotlin/io/github/frikit/rdg/dsl/` holds three files.
+
+`RdgDsl.kt` compiles to the facade class `RdgDslKt`, which Java callers name. It holds:
+
+- **`rdg<T>()`, `rdgList<T>(count)` and `rdgGenerator<T>()`**, `inline` functions with a `reified` type parameter.
+  Each creates an `RdgBuilder` for `T::class.java`, applies the caller's block, and calls `generate()`,
+  `generateList(count)`, or nothing, on the `ObjectGenerator` that `build()` returns. Because they are inlined into
+  the caller, the `RdgBuilder` constructor and `build()` are `@PublishedApi internal`: Kotlin callers cannot call
+  them, but compiled callers do.
+- **`RdgBuilder`**, marked `@RdgDslMarker`. It starts from `GeneratorConfig.builder()` with
+  `objectOverrideDefaultInitialization(true)`, so rules and generated values also replace property initializers;
+  core's `ObjectGenerator` leaves that setting off. `rule(Person::name)` and `rule("name")` register a field rule,
+  `ruleForType` a type rule that also covers the primitive or wrapper form of its type, `exclude` an exclusion, and
+  `maxDepth` sets `objectMaxDepth`. A second rule for the same property or type fails at once. `build()` resolves
+  each name against the generated type's fields, its superclasses' fields and its primary-constructor parameters,
+  and fails for an unknown name, a computed or delegated property, or the exclusion of a constructor parameter
+  without a backing field. An exclusion applies to the root type's field only, not to a nested field of the same
+  name.
+- **`ConfigScope`**, the receiver of `config { }` and of `rdgConfig { }`. Each of its functions calls the
+  `GeneratorConfig.Builder` method of the same meaning: `seed(Long)`, `seed(String)`, `locale`, `stringLength`,
+  `collectionSize`, `objectMaxDepth`, `objectUniqueFields`, `constructionPolicy`, `generationReportListener` and
+  `generationReportParentsFirst`. A new core setting reaches DSL users only when `ConfigScope` gains a function for
+  it.
+- **`rdgConfig { }`**, which builds a standalone `GeneratorConfig` from `GeneratorConfig.builder()` and a
+  `ConfigScope`, without the DSL's `objectOverrideDefaultInitialization`.
+
+`KotlinPrimaryConstructorAdapter.kt` holds the `ObjectConstructionAdapter` that core finds through `ServiceLoader`,
+registered in
+`kotlin-dsl/src/main/resources/META-INF/services/io.github.frikit.rdg.generator.object.ObjectConstructionAdapter`.
+The class is `internal` for Kotlin callers, yet public on the JVM, so `ServiceLoader` can create it. Being a service,
+it serves all object generation on the classpath, not only the DSL. Without it, core fails on an
+immutable Kotlin class with a message that names `random-data-generator-kotlin-dsl`.
+
+- **`supports`** claims a Kotlin class (one with `@Metadata`) that is an `object`, a value class, a sealed or an
+  abstract type, or that has a primary constructor and either a `val` (a final instance field) or a parameter of a
+  value-class type with no no-argument constructor beside it. Other classes, such as a class with only `var`
+  properties, are filled field by field by core.
+- **`sealedSubclasses`** lists a sealed type's subclasses from Kotlin metadata; core picks one.
+- **`construct`** returns an `object`'s instance and fails for an abstract type that needs a concrete type rule.
+  Otherwise it calls the primary constructor, a private one too, with `callBy`. For each parameter: an exclusion
+  wins, leaving an optional parameter at its default and a nullable one `null`, and failing for a required non-null
+  one; an optional parameter without an
+  explicit rule keeps its default; any other is generated by core through `ObjectConstructionContext.generate`,
+  under the parameter's name, with the generation annotations of the parameter, of its property's field, or of the
+  value classes it wraps.
+- **Value classes** are generated as the value they wrap, under the parameter's name, and boxed through their
+  primary constructor, so their `init` block runs. A rule for the parameter or the value class may give the value
+  class or the value it wraps. Type arguments of generic value classes are substituted into the wrapped type, and
+  `KotlinJavaTypes` rebuilds a Java type where reflection cannot give one.
+- **Annotations** count when their type is in `jakarta.validation.` or in core's
+  `io.github.frikit.rdg.generator.object.` package. A rename of core's package must reach this check;
+  `KotlinCoreAnnotationTest` fails if it does not.
+
+`KotlinJavaTypes.kt` builds the `java.lang.reflect.Type` that core reads for a Kotlin type whose reflected Java type
+does not describe it: one rebuilt from a value class's type arguments, or a parameter of a constructor that Kotlin
+compiles to a synthetic JVM constructor without type arguments.
+
+## kotest-extensions
+
+`kotest-extensions/src/main/kotlin/io/github/frikit/rdg/kotest/RdgArb.kt` compiles to the facade class `RdgArbKt`.
+The module exposes Kotest's `kotest-property` through its `api` configuration, because `Arb` and `PropTestConfig`
+are part of its API.
+
+- **`rdgArb(config, factory)`** returns an `Arb` whose every sample calls `factory` with a fresh configuration and
+  generates one value. That configuration is `config` with a child seed (see
+  [determinism](determinism-and-compatibility.md#how-the-kotest-adapters-seed-a-sample)), so samples share no
+  generator state.
+- **`rdgReplayObjectArb<T>(config)`** is the same for an `ObjectGenerator` of `T`; it is `inline` and `reified`,
+  and calls the `@PublishedApi internal` extension `forKotestSample` that derives the sample's configuration.
+- **`rdgIntArb`, `rdgLongArb`, `rdgDoubleArb` and `rdgPickArb`** take no configuration. They give Kotest edge cases
+  and shrinkers that stay inside a half-open range, or, for `rdgPickArb`, shrink toward the front of the list.
+- **`rdgKotestRecipe(config)`** returns core's portable recipe of `config`, with seed `0` when `config` is
+  unseeded, as `GenerationRecipe.serializeForDiagnostics` writes it.
+- **`checkAllWithRecipe`** runs Kotest's `checkAll` and, when the property fails, throws an `AssertionError` with
+  the failure as its cause. Its message is Kotest's, with Kotest's seed, then a blank line, a header that starts
+  with `random-data-generator recipe` and says how the recipe's clock was read, and the recipe. One overload takes
+  an `Arb` and reads the clock when the failure is reported; the other takes a factory, snapshots the clock once
+  with `GeneratorConfig.snapshotClock` before sampling, and uses that snapshot for every sample and for the recipe.
+
+A configuration that cannot be written as a portable recipe, such as one with a caller-owned `Random`, a secure
+random source or a custom registry, fails with an `IllegalArgumentException`.
+
+## Things that surprise newcomers
+
+- `rdg<T>()` without `config { seed(...) }` is unseeded: every run gives other values.
+- The DSL sets `objectOverrideDefaultInitialization(true)`, so `rdg<T>()` and `ObjectGenerator(T::class.java, config)`
+  with the same seed agree only when the configuration sets it too; `RdgDslTest` compares them that way.
+- An optional constructor parameter keeps its default unless a rule names it, while in the DSL a property that the
+  class body declares with an initializer gets a generated value.
+- A class whose primary constructor takes a value class, but which has no `val` and has a no-argument constructor of
+  its own, is built through that no-argument constructor and filled field by field, rules on its other fields
+  included.
+- `rdgArb` with an unseeded configuration samples as if the seed were `0`, so the Kotest seed alone replays it.
+- `rdgIntArb(0, 10)` gives `0` to `9`: the ranges are half-open, as in core's generators.
+- The adapter is `internal`, yet `ServiceLoader` creates it, because Kotlin compiles an internal class to a public JVM
+  class.

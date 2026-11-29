@@ -1,0 +1,195 @@
+/*
+ * Copyright (c) 2026 random-data-generator contributors
+ *
+ * Licensed under the MIT License. See LICENSE in the project root for license information.
+ */
+package io.github.frikit.rdg.kotest
+
+import io.github.frikit.rdg.generator.GeneratorConfig
+import io.github.frikit.rdg.generator.user.EmailGenerator
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.property.Arb
+import io.kotest.property.RandomSource
+import io.kotest.property.arbitrary.take
+import io.kotest.property.checkAll
+import java.util.Random
+
+class RdgArbTest :
+    DescribeSpec({
+
+        describe("failure recipes") {
+
+            it("rdgKotestRecipe serializes the portable configuration") {
+                val recipe = rdgKotestRecipe(GeneratorConfig.builder().locale(java.util.Locale.GERMANY).build())
+                recipe shouldContain "locale=de-DE"
+            }
+
+            it("checkAllWithRecipe appends the recipe to a failing property") {
+                val failure =
+                    shouldThrow<AssertionError> {
+                        checkAllWithRecipe(GeneratorConfig.defaults(), rdgIntArb(0, 10)) { value ->
+                            value shouldBeGreaterThan 100
+                        }
+                    }
+                (failure.message ?: "") shouldContain "random-data-generator recipe"
+                (failure.message ?: "") shouldContain "format=rdg-recipe"
+            }
+
+            it("checkAllWithRecipe stays silent for passing properties") {
+                checkAllWithRecipe(GeneratorConfig.defaults(), rdgIntArb(0, 10)) { value ->
+                    value shouldBeGreaterThan -1
+                }
+            }
+        }
+
+        describe("rdgArb factory") {
+
+            it("uses Kotest random-source draws to create fresh reproducible generators") {
+                var factoryCalls = 0
+                val arb =
+                    rdgArb(GeneratorConfig.defaults()) { config ->
+                        factoryCalls++
+                        io.github.frikit.rdg.generator
+                            .Generator { config.createRandom().nextInt() }
+                    }
+
+                val first =
+                    arb
+                        .samples(RandomSource.seeded(314159L))
+                        .take(20)
+                        .map { it.value }
+                        .toList()
+                val second =
+                    arb
+                        .samples(RandomSource.seeded(314159L))
+                        .take(20)
+                        .map { it.value }
+                        .toList()
+
+                first shouldBe second
+                factoryCalls shouldBe 40
+            }
+
+            it("creates replay-safe scalar arbs from generator factories") {
+                val emailArb: Arb<String> =
+                    rdgArb(GeneratorConfig.defaults()) { config ->
+                        EmailGenerator(config)
+                    }
+                val samples =
+                    emailArb
+                        .samples(RandomSource.seeded(7L))
+                        .take(50)
+                        .map { it.value }
+                        .toList()
+                samples shouldHaveSize 50
+                samples.forEach { it shouldContain "@" }
+            }
+
+            it("works with checkAll property testing") {
+                checkAll(50, rdgIntArb(1, 1000)) { value ->
+                    value shouldBeGreaterThan 0
+                }
+            }
+        }
+
+        describe("rdgReplayObjectArb") {
+
+            it("generates random instances of a data class") {
+                val arb = rdgReplayObjectArb<SamplePojo>()
+                val samples = arb.take(20).toList()
+                samples shouldHaveSize 20
+                samples.forEach {
+                    it.name shouldNotBe null
+                }
+            }
+
+            it("respects GeneratorConfig") {
+                val config =
+                    GeneratorConfig
+                        .builder()
+                        .seed(42L)
+                        .build()
+                val arb = rdgReplayObjectArb<SamplePojo>(config)
+                val samples = arb.take(10).toList()
+                samples shouldHaveSize 10
+                samples.forEach {
+                    it.name shouldNotBe null
+                }
+            }
+
+            it("works with checkAll") {
+                val arb = rdgReplayObjectArb<SamplePojo>()
+                checkAll(20, arb) { pojo ->
+                    pojo shouldNotBe null
+                    pojo.name shouldNotBe null
+                }
+            }
+        }
+
+        describe("edge cases") {
+
+            it("rdgIntArb supports zero and single-sample takes") {
+                val intArb = rdgIntArb(1, 100)
+                intArb.take(0).toList() shouldHaveSize 0
+                intArb.take(1).toList() shouldHaveSize 1
+            }
+
+            it("rdgObjectArb with identical Kotest sources is deterministic across instances") {
+                val config = GeneratorConfig.builder().seed(42L).build()
+                val first =
+                    rdgReplayObjectArb<SamplePojo>(config)
+                        .samples(RandomSource.seeded(42L))
+                        .take(10)
+                        .map { it.value.name to it.value.age }
+                        .toList()
+                val second =
+                    rdgReplayObjectArb<SamplePojo>(config)
+                        .samples(RandomSource.seeded(42L))
+                        .take(10)
+                        .map { it.value.name to it.value.age }
+                        .toList()
+                first shouldBe second
+            }
+
+            it("rdgReplayObjectArb replays from the Kotest random source") {
+                val config = GeneratorConfig.builder().seed(42L).build()
+                val arb = rdgReplayObjectArb<SamplePojo>(config)
+
+                val first =
+                    arb
+                        .samples(RandomSource.seeded(271828L))
+                        .take(10)
+                        .map { it.value.name to it.value.age }
+                        .toList()
+                val second =
+                    arb
+                        .samples(RandomSource.seeded(271828L))
+                        .take(10)
+                        .map { it.value.name to it.value.age }
+                        .toList()
+
+                first shouldBe second
+            }
+
+            it("rdgObjectArb rejects a caller-owned random source") {
+                val config = GeneratorConfig.builder().random(Random(42L)).build()
+
+                shouldThrow<IllegalArgumentException> {
+                    rdgReplayObjectArb<SamplePojo>(config).sample(RandomSource.seeded(1L))
+                }
+            }
+        }
+    })
+
+/** Simple POJO for ObjectGenerator-based tests. */
+class SamplePojo {
+    var name: String = ""
+    var age: Int = 0
+    var email: String = ""
+}
