@@ -245,7 +245,8 @@ a new build signs and describes other files than the ones Maven Central holds.
   `RDG_VERSION=<version> ./scripts/verify_examples_central.sh`. It runs `examples/kotlin-maven`,
   `examples/kotlin-maven-integrations` and `examples/kotlin-gradle` without Maven-local resolution, with the core and
   java releases that `coreVersion` and `javaVersion` name (`RDG_CORE_VERSION` and `RDG_JAVA_VERSION` override them),
-  and refuses a development version of either. It does not run the Android example.
+  and refuses a development version of either. It also runs `examples/kotlin-android` when an Android SDK is set
+  (`ANDROID_HOME` or `ANDROID_SDK_ROOT`), and requires one with `RDG_REQUIRE_ANDROID_SDK=true`.
 - Land a follow-up version-facts commit on `main`: set `developmentVersion` to the next `*-SNAPSHOT`, retain
   `latestGaVersion` at the release just published, and move the public API baseline to it. Set
   `apiBaselineVersion=<version>` and run `./gradlew updateKotlinApiBaseline`, which replaces the dumps in

@@ -56,4 +56,34 @@ step "Verify Kotlin Gradle consumer from Maven Central"
         -PrdgRepository=central test --no-daemon --console=plain
 )
 
+# Succeeds when ANDROID_HOME, or else ANDROID_SDK_ROOT, names a directory, which is then exported as
+# ANDROID_HOME for the Android Gradle plugin. Without one, the Android consumer is skipped unless
+# RDG_REQUIRE_ANDROID_SDK is true, which makes a missing SDK an error.
+require_android_sdk() {
+    local sdk
+    for sdk in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}"; do
+        if [[ -n "${sdk}" && -d "${sdk}" ]]; then
+            export ANDROID_HOME="${sdk}"
+            return 0
+        fi
+    done
+    if [[ "${RDG_REQUIRE_ANDROID_SDK:-false}" == "true" ]]; then
+        echo "An Android SDK is required: set ANDROID_HOME or ANDROID_SDK_ROOT to its directory."
+        exit 1
+    fi
+    return 1
+}
+
+if require_android_sdk; then
+    step "Verify Kotlin Android unit-test consumer from Maven Central (Android SDK at ${ANDROID_HOME})"
+    (
+        cd "${REPO_ROOT}/examples/kotlin-android"
+        ./gradlew -PrdgVersion="${VERSION}" -PrdgCoreVersion="${CORE_VERSION}" -PrdgJavaVersion="${JAVA_VERSION}" \
+            -PrdgRepository=central test --no-daemon --console=plain
+    )
+else
+    step "Skip Kotlin Android unit-test consumer"
+    echo "No Android SDK: set ANDROID_HOME or ANDROID_SDK_ROOT to run it."
+fi
+
 echo "Maven Central consumer verification passed for random-data-generator ${VERSION}."
