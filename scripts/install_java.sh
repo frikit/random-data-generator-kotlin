@@ -24,6 +24,7 @@ property() {
 java_version="$(property javaVersion "$repo_root/gradle.properties")"
 java_revision="$(property javaRevision "$repo_root/gradle.properties")"
 core_revision="$(property coreRevision "$repo_root/gradle.properties")"
+core_version="$(property coreVersion "$repo_root/gradle.properties")"
 modules=(jackson junit spring-boot-starter)
 
 if [[ "$java_version" != *-dev.* ]]; then
@@ -79,10 +80,14 @@ if ! git -C "$work/java" merge-base --is-ancestor "$java_revision" origin/main; 
 fi
 git -C "$work/java" -c advice.detachedHead=false checkout --quiet "$java_revision"
 
+# Both the core version and, while core is a development build, the core commit must match: once core is released,
+# both repositories drop coreRevision, and the version alone names the core.
+java_core_version="$(property coreVersion "$work/java/gradle.properties")"
 java_core_revision="$(property coreRevision "$work/java/gradle.properties")"
-if [[ "$java_core_revision" != "$core_revision" ]]; then
-  echo "random-data-generator-java $java_revision pins core $java_core_revision, and this repository pins" >&2
-  echo "$core_revision: move both to the same core commit (core first, then java, then this repository)." >&2
+if [[ "$java_core_version" != "$core_version" || "$java_core_revision" != "$core_revision" ]]; then
+  echo "random-data-generator-java $java_revision pins core $java_core_version ($java_core_revision), and this" >&2
+  echo "repository pins $core_version ($core_revision): move both to the same core (core first, then java, then" >&2
+  echo "this repository)." >&2
   exit 1
 fi
 
