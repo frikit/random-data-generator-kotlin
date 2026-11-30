@@ -13,7 +13,7 @@ Kotlin, with the Kotlin Gradle plugin 2.2.10 that it brings, against `compileSdk
 JVM target 17. The Kotlin DSL is compiled for Kotlin 2.2 and JVM target 17 so that this Kotlin can read it and inline
 its functions. The build sets no Java toolchain, so the tests run on the Java that runs Gradle, which must be Java 17
 or later, the oldest Java that random-data-generator runs on. The
-[Android unit tests guide](https://github.com/frikit/random-data-generator-core/blob/main/docs-site/guides/android-unit-tests.md)
+[Android unit tests guide](https://frikit.github.io/random-data-generator-core/guides/android-unit-tests/)
 explains the setup.
 
 ## What it shows
