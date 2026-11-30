@@ -1,0 +1,17 @@
+# Exceptions for scripts/verify_contributor_docs.py: one per line, as "name <text>", "unchecked <glob>" or "unlisted <glob>".
+
+# The JVM classes that hold the top-level functions of RdgDsl.kt and RdgArb.kt, named by the compiler.
+name RdgDslKt
+name RdgArbKt
+# The architecture guide says that no module has one.
+name module-info.java
+# The shape of a Central Portal token's username, in the release runbook's table of secrets.
+name VfPXaR
+# Files and directories that a release or a major release line creates.
+name kotlin-dsl/api/accepted-breaks-2.0.txt
+name kotlin-dsl/api/
+name kotest-extensions/api/
+
+# Templates and the file that only imports AGENTS.md.
+unlisted .github/*
+unlisted CLAUDE.md

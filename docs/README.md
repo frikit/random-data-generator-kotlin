@@ -7,10 +7,10 @@ Git, release tags and the [changelog](../CHANGELOG.md).
 
 The user guides are part of the family documentation site in random-data-generator-core:
 
-- [Kotlin DSL](https://github.com/frikit/random-data-generator-core/blob/main/docs-site/guides/kotlin-dsl.md)
-- [Property testing integrations](https://github.com/frikit/random-data-generator-core/blob/main/docs-site/guides/property-testing-integrations.md)
+- [Kotlin DSL](https://frikit.github.io/random-data-generator-core/guides/kotlin-dsl/)
+- [Property testing integrations](https://frikit.github.io/random-data-generator-core/guides/property-testing-integrations/)
   (Kotest)
-- [Android unit tests](https://github.com/frikit/random-data-generator-core/blob/main/docs-site/guides/android-unit-tests.md)
+- [Android unit tests](https://frikit.github.io/random-data-generator-core/guides/android-unit-tests/)
 
 [README.md](../README.md) shows each module in short, [VERSIONING.md](../VERSIONING.md) says what users are
 promised, and [the examples](../examples/README.md) are standalone consumer builds.
