@@ -2,6 +2,10 @@
 
 [![tests + coverage](https://github.com/frikit/random-data-generator-kotlin/actions/workflows/continuous-integration-workflow.yml/badge.svg)](https://github.com/frikit/random-data-generator-kotlin/actions/workflows/continuous-integration-workflow.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![docs](https://img.shields.io/badge/docs-frikit.github.io-blue.svg)](https://frikit.github.io/random-data-generator-core/kotlin/)
+
+Documentation: the [Kotlin page](https://frikit.github.io/random-data-generator-core/kotlin/) of the family's site,
+with the Kotlin DSL, Kotest and Android guides.
 
 random-data-generator is a seeded, locale-aware random and fake-data generation toolkit for Java 17 and later. This
 repository holds its Kotlin integrations: a Kotlin DSL, which also lets object generation build immutable Kotlin
