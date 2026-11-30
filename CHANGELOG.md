@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The modules build against random-data-generator-core at commit `0b86bdf1b4c6` (`1.0.0-dev.0b86bdf1b4c6`), and the
+  examples against random-data-generator-java at `fc95dd11849c`, which pins the same core. The new core changes
+  generated objects before 1.0.0: a `LocalDate`, `Year` or `YearMonth` under `@Past`, `@Future` and their
+  `OrPresent` forms spreads over ten years, a bounded `BigDecimal` keeps the scale of its bounds, and emails and
+  company domains derived from names are romanized. Values that `rdg<T>()` and the Kotest arbitraries generate for
+  such fields change for the same seed; the
+  [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md) lists them.
 - random-data-generator-kotlin starts from the kRandom 4.1.0 Kotlin modules (`io.github.frikit:krandom-kotlin-dsl`
   and `krandom-kotest-extensions`), whose history is in the
   [kRandom changelog](https://github.com/frikit/krandom/blob/main/CHANGELOG.md). They are published as
