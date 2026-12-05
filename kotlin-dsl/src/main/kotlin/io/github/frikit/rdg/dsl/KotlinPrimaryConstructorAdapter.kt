@@ -44,22 +44,26 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
             return false
         }
         val kotlinType = type.kotlin
-        if (kotlinType.objectInstance != null || kotlinType.isValue || kotlinType.isSealed ||
+        if (singleton(type) != null || kotlinType.isValue || kotlinType.isSealed ||
             Modifier.isAbstract(type.modifiers)
         ) {
             return true
         }
-        val constructor = kotlinType.primaryConstructor ?: return false
-        // A constructor that takes a value class is private on the JVM, beside a synthetic public form,
-        // so only its Kotlin form can be called. A class with a no-argument constructor of its own is
-        // still built through that one and filled field by field, rules on its other fields included.
-        val needsKotlinForm =
-            constructor.parameters.any { parameter -> parameter.type.jvmErasure.isValue } &&
-                type.declaredConstructors.none { candidate -> candidate.parameterCount == 0 }
-        return needsKotlinForm ||
+        val hasVal =
             type.declaredFields.any { field ->
                 !Modifier.isStatic(field.modifiers) && !field.isSynthetic && Modifier.isFinal(field.modifiers)
             }
+        // A val cannot be set after construction, so a class that has one is claimed also where it has no
+        // primary constructor to build it through, and construct says so.
+        val constructor = kotlinType.primaryConstructor ?: return hasVal
+        // A constructor that takes a value class is private on the JVM, beside a synthetic public form, and
+        // one with a default parameter stands beside a synthetic form that fills the defaults in, so only
+        // the Kotlin form of either can be called. A class with a no-argument constructor of its own is
+        // still built through that one and filled field by field, rules on its other fields included.
+        val needsKotlinForm =
+            constructor.parameters.any { parameter -> parameter.isOptional || parameter.type.jvmErasure.isValue } &&
+                type.declaredConstructors.none { candidate -> candidate.parameterCount == 0 }
+        return needsKotlinForm || hasVal
     }
 
     /** Lists a Kotlin sealed type's subclasses from its metadata, whatever JVM target compiled it. */
@@ -74,7 +78,7 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
 
     override fun construct(context: ObjectConstructionContext<*>): Any {
         val kotlinType = context.type.kotlin
-        kotlinType.objectInstance?.let { return it }
+        singleton(context.type)?.let { return it }
         if (Modifier.isAbstract(context.type.modifiers)) {
             throw UnsupportedOperationException(
                 "Kotlin abstract type ${context.type.name} requires a concrete type override",
@@ -84,7 +88,8 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
         val constructor =
             kotlinType.primaryConstructor
                 ?: throw UnsupportedOperationException(
-                    "Kotlin immutable type ${context.type.name} has no primary constructor",
+                    "Kotlin type ${context.type.name} has a val and no primary constructor to build it through; " +
+                        "register a type rule for it",
                 )
         // A private constructor is called too, as the object engine calls a Java one.
         constructor.isAccessible = true
@@ -131,7 +136,56 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
                 }
                 arguments[parameter] = value
             }
-        return constructor.callBy(arguments)
+        // kotlin-reflect cannot call a value class's constructor with its default argument.
+        return if (kotlinType.isValue && arguments.isEmpty()) {
+            valueClassDefault(context.type)
+        } else {
+            constructor.callBy(arguments)
+        }
+    }
+
+    /**
+     * The one instance of a Kotlin `object` or companion object, or `null` for any other class. kotlin-reflect
+     * reads the static field that holds the instance without opening it, which fails for an object that a
+     * private class declares, so that field is then read here.
+     */
+    private fun singleton(type: Class<*>): Any? =
+        try {
+            type.kotlin.objectInstance
+        } catch (closed: IllegalAccessException) {
+            val holder =
+                if (type.kotlin.isCompanion) {
+                    type.declaringClass.getDeclaredField(type.simpleName)
+                } else {
+                    type.getDeclaredField(OBJECT_INSTANCE)
+                }
+            holder.isAccessible = true
+            holder.get(null) ?: throw closed
+        }
+
+    /**
+     * A value class built with the default of its parameter, through the static functions that Kotlin compiles
+     * into the class: the one that fills the default in and runs the `init` block, then the one that boxes.
+     */
+    private fun valueClassDefault(type: Class<*>): Any {
+        val withDefault = type.declaredMethods.single { method -> method.name == VALUE_CLASS_DEFAULT }
+        val unset =
+            java.lang.reflect.Array
+                .get(
+                    java.lang.reflect.Array
+                        .newInstance(withDefault.parameterTypes.first(), 1),
+                    0,
+                )
+        val wrapped =
+            try {
+                withDefault.invoke(null, unset, 1, null)
+            } catch (rejected: InvocationTargetException) {
+                throw IllegalStateException(
+                    "Kotlin value class ${type.name} rejected the default of its own parameter",
+                    rejected.targetException,
+                )
+            }
+        return type.declaredMethods.single { method -> method.name == VALUE_CLASS_BOX }.invoke(null, wrapped)
     }
 
     /**
@@ -313,4 +367,13 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
             typeName.startsWith("jakarta.validation.") ||
                 typeName.startsWith("io.github.frikit.rdg.generator.object.")
         } == true
+
+    private companion object {
+        /** The static field in which Kotlin keeps the instance of an `object`. */
+        private const val OBJECT_INSTANCE = "INSTANCE"
+
+        /** The static functions that Kotlin compiles into a value class. */
+        private const val VALUE_CLASS_DEFAULT = "constructor-impl\$default"
+        private const val VALUE_CLASS_BOX = "box-impl"
+    }
 }

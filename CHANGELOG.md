@@ -94,5 +94,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `IllegalArgumentException` that names the parameter, instead of when the first object is generated.
 - `ruleForType<Int> { … }` followed by `ruleForType(Int::class.javaPrimitiveType!!) { … }` is a duplicate type rule,
   as two rules for one form are; before, the second replaced the first.
+- A class with only `var` properties and a default on some of its constructor parameters, such as
+  `data class Draft(var id: Int, var label: String = "new")`, failed with "Could not construct type". It is built
+  through its primary constructor, and `label` keeps its default unless a rule names it, as in a class with a `val`.
+- A value class whose parameter has a default, such as `value class Code(val text: String = "none")`, failed with
+  "This callable does not support a default call" when it was generated itself, as in `rdg<Code>()`, or as an
+  element of a collection. It keeps its default there, and its `init` block runs.
+- An `object` or a companion object that a private class declares, such as a private `data object` of a sealed
+  class, failed with "Could not construct type"; generation returns its instance.
+- A class with a `val` and only secondary constructors failed with the advice to add
+  `random-data-generator-kotlin-dsl`, the module that gave the message. It now fails with "has a val and no primary
+  constructor to build it through; register a type rule for it".
 
 [Unreleased]: https://github.com/frikit/random-data-generator-kotlin/commits/main
