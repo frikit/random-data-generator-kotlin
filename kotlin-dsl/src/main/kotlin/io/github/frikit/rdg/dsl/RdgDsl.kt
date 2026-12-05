@@ -567,14 +567,17 @@ public class RdgBuilder<T : Any>
             /**
              * Whether a value of [type] is never `null`. A type parameter holds none where one of its bounds
              * holds none, as `T : Any` and `T : CharSequence` do for every type they stand for; one without
-             * such a bound may stand for a nullable type.
+             * such a bound may stand for a nullable type, unless the property is declared `T & Any`, which
+             * reflection shows only in the type's name.
              */
             private fun holdsNoNull(type: KType): Boolean {
-                if (type.isMarkedNullable || type.toString().endsWith("!")) {
+                val name = type.toString()
+                if (type.isMarkedNullable || name.endsWith("!")) {
                     return false
                 }
                 val classifier = type.classifier
-                return classifier !is KTypeParameter || classifier.upperBounds.any(::holdsNoNull)
+                return classifier !is KTypeParameter || name.endsWith(DEFINITELY_NOT_NULL) ||
+                    classifier.upperBounds.any(::holdsNoNull)
             }
 
             /**
@@ -616,6 +619,9 @@ public class RdgBuilder<T : Any>
 
             /** The method that Kotlin compiles into a value class to give the value it wraps. */
             private const val VALUE_CLASS_UNBOX = "unbox-impl"
+
+            /** How the name of a type ends that is a type parameter without `null`, as in `T & Any`. */
+            private const val DEFINITELY_NOT_NULL = " & Any"
 
             /** The packages of the JDK's own types, such as `String`, `Integer`, `List` and `LocalDate`. */
             private val JDK_PACKAGES = listOf("java.", "javax.")

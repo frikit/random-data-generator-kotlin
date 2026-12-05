@@ -73,6 +73,7 @@ class RuleTypingTest :
                         shouldThrow<RuntimeException> { rdg<RuledChild> { rule("inherited") { null } } },
                         shouldThrow<RuntimeException> { rdg<RuledBoundedText> { rule("entry") { null } } },
                         shouldThrow<RuntimeException> { rdg<RuledSlot<String>> { rule("item") { null } } },
+                        shouldThrow<RuntimeException> { rdg<RuledDefiniteText> { rule("entry") { null } } },
                     )
 
                 failures.map { failure -> failure.messages().last() } shouldBe
@@ -89,6 +90,8 @@ class RuleTypingTest :
                             "is not nullable",
                         "The rule for 'item' of ${RuledSlot::class.java.name} gave null, but the property is not " +
                             "nullable",
+                        "The rule for 'entry' of ${RuledDefiniteText::class.java.name} gave null, but the property " +
+                            "is not nullable",
                     )
             }
 
@@ -189,6 +192,15 @@ open class RuledOpen<T>(
 }
 
 class RuledOpenText : RuledOpen<String?>("set")
+
+/** A property that rules `null` out although its type parameter may stand for a nullable type. */
+open class RuledDefinite<T>(
+    initial: T & Any,
+) {
+    var entry: T & Any = initial
+}
+
+class RuledDefiniteText : RuledDefinite<String?>("set")
 
 class RuledOptional<T : Any> {
     var item: T? = null

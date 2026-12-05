@@ -109,7 +109,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   as `rule("text") { null }` for `var text: String = ""`, put the `null` into the object, where reading `text`
   failed later. It now fails when the object is generated, with "The rule for 'text' of … gave null, but the
   property is not nullable". A property of a type parameter is not nullable where a bound of the parameter is
-  not, as with `T : Any`. A nullable property, a Java field, and a property whose type comes from Java or is a
+  not, as with `T : Any`, or where it is declared `T & Any`. A nullable property, a Java field, and a property whose type comes from Java or is a
   type parameter without such a bound still take `null`.
 - A rule that gives a value class to a property that is filled after construction, such as
   `rule(Account::id) { UserId("a-1") }` for `var id: UserId`, failed with "Could not set field"; the DSL now passes
