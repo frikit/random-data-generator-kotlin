@@ -128,6 +128,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   type arguments for: register a rule for each member whose type is a type parameter, or generate a class that
   holds the generic type as a property. A root that a rule makes work, such as
   `rdg<String> { ruleForType<String> { "x" } }`, works as before.
+- `rdgArb` and `rdgReplayObjectArb` sample a configuration with an `objectOverride`, an `objectExclude…` or an
+  `objectSubtype`. Every sample asked core for the configuration's portable recipe only to read its seed, and core
+  has no recipe for such a configuration, so the first sample failed with "Kotest integration requires a portable
+  seed-owned GeneratorConfig". The sample's seed is now derived from the configuration's seed itself, which is the
+  same number, so no sample changes, and a sample no longer builds a recipe or reads the clock for it.
+  `rdgKotestRecipe` still needs the recipe and says what it cannot carry.
+- `rdgArb` and `rdgReplayObjectArb` reject a configuration with a caller-owned, secure or factory-backed random
+  source when the `Arb` is created, as their KDoc said, instead of on the first sample. `rdgDoubleArb` rejects a
+  range whose width is not finite, such as `rdgDoubleArb(0.0, Double.POSITIVE_INFINITY)`, when the `Arb` is
+  created; it failed on the first sample with "bound must be greater than origin".
 - `rdgReplayObjectArb` says why a root type fails that object generation cannot fill by itself, as `rdg<T>()` does:
   a generic root is read without its type arguments, and a `String`, a number, a collection, an array or an enum is
   not a class with properties.

@@ -35,16 +35,22 @@ import kotlin.reflect.typeOf
  * draw, so rerunning a Kotest seed with the same configuration reproduces the same sequence without
  * sharing mutable generator state between cases.
  *
- * @throws IllegalArgumentException when [config] uses a caller-owned, secure, callback-backed, or
- * custom-registry random source that cannot be converted into a portable seed-owned configuration
+ * Every other setting of [config] reaches each sample as it is, also an override, an exclusion or a subtype
+ * mapping, which a portable recipe cannot carry: [rdgKotestRecipe] has no recipe for such a configuration, and the
+ * Kotest seed replays its samples with the same configuration built in code.
+ *
+ * @throws IllegalArgumentException when the `Arb` is created, if [config] has a random source that a seed cannot
+ * replace: a caller-owned, secure or factory-backed one
  */
 public fun <T> rdgArb(
     config: GeneratorConfig,
     factory: (GeneratorConfig) -> Generator<T>,
-): Arb<T> =
-    arbitrary { randomSource ->
+): Arb<T> {
+    config.requireSeedOwned()
+    return arbitrary { randomSource ->
         factory(config.forKotestSample(randomSource)).generate()
     }
+}
 
 /**
  * Creates a replay-safe Kotest [Arb] for objects by deriving a fresh random-data-generator configuration from
@@ -60,6 +66,9 @@ public fun <T> rdgArb(
  * - `T` is a class with properties to fill. The type arguments of a generic `T` do not reach object generation, so
  *   a member whose type is a type parameter needs an override in [config]; sample a `String`, a number, a
  *   collection or an enum with [rdgArb] and a generator of the value.
+ *
+ * @throws IllegalArgumentException when the `Arb` is created, if [config] has a random source that a seed cannot
+ * replace: a caller-owned, secure or factory-backed one
  */
 public inline fun <reified T : Any> rdgReplayObjectArb(config: GeneratorConfig = GeneratorConfig.defaults()): Arb<T> =
     rdgObjectArb(T::class.java, typeOf<T>(), config)
@@ -75,6 +84,7 @@ internal fun <T : Any> rdgObjectArb(
     kotlinType: KType,
     config: GeneratorConfig,
 ): Arb<T> {
+    config.requireSeedOwned()
     val hint = rootHint(type, kotlinType)
     return arbitrary { randomSource ->
         val generator = ObjectGenerator(type, config.forKotestSample(randomSource))
@@ -175,13 +185,15 @@ public fun rdgLongArb(
  * inside the range, and shrink candidates outside the range are discarded so a reported
  * counterexample is always a value this [Arb] can generate.
  *
- * @throws IllegalArgumentException when [min] is not less than [max]
+ * @throws IllegalArgumentException when [min] is not less than [max], or when `max - min` is not finite, as for
+ * an infinite bound or a range wider than [Double.MAX_VALUE]
  */
 public fun rdgDoubleArb(
     min: Double,
     max: Double,
 ): Arb<Double> {
     require(min < max) { "min must be less than max, got: min=$min, max=$max" }
+    require((max - min).isFinite()) { "max - min must be finite, got: min=$min, max=$max" }
     val lo = min
     val hiExclusive = max
     val edges =
@@ -223,8 +235,9 @@ public fun <T : Any> rdgPickArb(source: List<T>): Arb<T> {
  * needed to reconstruct the same [GeneratorConfig] on another machine. A live clock is read when
  * this function is called; snapshot the configuration first for temporal replay.
  *
- * @throws IllegalArgumentException when [config] cannot be converted into a portable
- * seed-owned configuration
+ * @throws IllegalArgumentException when [config] has a random source that a seed cannot replace, or holds what a
+ * recipe cannot carry: an override, an exclusion, a subtype mapping, a custom registry or an extension module.
+ * The `Arb`s sample the latter all the same.
  */
 public fun rdgKotestRecipe(config: GeneratorConfig = GeneratorConfig.defaults()): String =
     config.kotestPortableRecipe().serializeForDiagnostics()
@@ -314,36 +327,44 @@ private class PickShrinker<T>(
 }
 
 private fun GeneratorConfig.forKotestSample(randomSource: RandomSource): GeneratorConfig {
-    val recipe = kotestPortableRecipe()
     val hostDraw = randomSource.random.nextLong()
     val childSeed =
         GenerationRecipe.deriveChildSeed(
-            recipe.seed,
+            kotestParentSeed(),
             "kotest|source=${randomSource.seed}|draw=$hostDraw",
         )
     return toBuilder().seed(childSeed).build()
 }
 
 /**
- * Returns the portable recipe whose seed parents every Kotest sample: the configured seed (a text
- * seed contributes its derived numeric seed), or `0` for an unseeded configuration.
+ * The seed that parents every Kotest sample: the configured seed (a text seed contributes its derived numeric
+ * seed), or `0` for an unseeded configuration.
  */
-private fun GeneratorConfig.kotestPortableRecipe(): GenerationRecipe {
-    val parentSeed = if (seed.isPresent) seed.asLong else 0L
-    val portable =
-        try {
-            toBuilder().seed(parentSeed).build()
-        } catch (exception: IllegalStateException) {
-            throw IllegalArgumentException(
-                "Kotest integration requires a seed-owned GeneratorConfig; caller-owned, secure, " +
-                    "factory-backed, and custom-registry random sources are not replayable",
-                exception,
-            )
-        }
-    return portable.generationRecipe.orElseThrow {
-        IllegalArgumentException("Kotest integration requires a portable seed-owned GeneratorConfig")
+private fun GeneratorConfig.kotestParentSeed(): Long = if (seed.isPresent) seed.asLong else 0L
+
+/**
+ * This configuration with the parent seed of its samples, or a failure where a seed cannot replace its random
+ * source. Every sample is seeded the same way, so a configuration that passes here can be sampled.
+ */
+private fun GeneratorConfig.requireSeedOwned(): GeneratorConfig =
+    try {
+        toBuilder().seed(kotestParentSeed()).build()
+    } catch (exception: IllegalStateException) {
+        throw IllegalArgumentException(
+            "Kotest integration requires a seed-owned GeneratorConfig; caller-owned, secure, " +
+                "factory-backed, and custom-registry random sources are not replayable",
+            exception,
+        )
     }
-}
+
+/** Returns the portable recipe whose seed parents every Kotest sample. */
+private fun GeneratorConfig.kotestPortableRecipe(): GenerationRecipe =
+    requireSeedOwned().generationRecipe.orElseThrow {
+        IllegalArgumentException(
+            "Kotest integration requires a portable seed-owned GeneratorConfig for a recipe: an override, an " +
+                "exclusion, a subtype mapping, a custom registry or an extension module cannot be written into one",
+        )
+    }
 
 private fun kotestChildConfig(randomSource: RandomSource): GeneratorConfig {
     val hostDraw = randomSource.random.nextLong()

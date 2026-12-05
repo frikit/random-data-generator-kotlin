@@ -48,7 +48,8 @@ rule for one member leaves the others' values alone.
 Every sample of `rdgArb` and `rdgReplayObjectArb` draws one `Long` from Kotest's `RandomSource` and derives a child
 seed with core's `GenerationRecipe.deriveChildSeed(parent, "kotest|source=<Kotest seed>|draw=<draw>")`. The parent
 is the configuration's numeric seed, the derived one for a text seed, or `0` when the configuration is unseeded. The
-sample's configuration is the caller's with that child seed. `rdgIntArb`, `rdgLongArb`, `rdgDoubleArb` and
+sample's configuration is the caller's with that child seed, and no other setting takes part: a configuration with
+an override takes the sample seeds of the same configuration without it, which `SampleConfigurationTest` checks. `rdgIntArb`, `rdgLongArb`, `rdgDoubleArb` and
 `rdgPickArb` do the same with parent `0`, build a configuration that sets only that seed, and call core's
 `IntGenerator`, `LongGenerator`, `DoubleGenerator` or `PickGenerator` with it.
 

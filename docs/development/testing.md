@@ -65,6 +65,7 @@ each failure against core's changelog:
 | Java types from Kotlin types | `KotlinJavaTypesTest` | You touch `KotlinJavaTypes`. |
 | Generation report | `KotlinGenerationReportTest` | You touch what the report sees from the DSL. |
 | Replay | `RdgArbReplayTest`, `ClockSnapshotArbTest` | You touch how a sample is seeded, the recipe, or `checkAllWithRecipe`. |
+| Configurations the `Arb`s sample | `SampleConfigurationTest` | You touch which configurations `rdgArb` and `rdgReplayObjectArb` accept, or when they reject one. |
 | Ranges, edge cases and shrinking | `RdgShrinkingArbTest` | You touch `rdgIntArb`, `rdgLongArb`, `rdgDoubleArb` or `rdgPickArb`. |
 | Property test of a core contract | `RegexGeneratorPropertyTest` | You check a generator's contract over many seeds with Kotest. |
 

@@ -172,8 +172,11 @@ are part of its API.
   an `Arb` and reads the clock when the failure is reported; the other takes a factory, snapshots the clock once
   with `GeneratorConfig.snapshotClock` before sampling, and uses that snapshot for every sample and for the recipe.
 
-A configuration that cannot be written as a portable recipe, such as one with a caller-owned `Random`, a secure
-random source or a custom registry, fails with an `IllegalArgumentException`.
+A sample needs only the configuration's seed, so the `Arb`s sample any configuration whose random source a seed
+can replace, also one that has no portable recipe because it holds an override, an exclusion, a subtype mapping, a
+custom registry or an extension module. A configuration with a caller-owned, secure or factory-backed random source
+fails with an `IllegalArgumentException` when `rdgArb` or `rdgReplayObjectArb` creates the `Arb`, and `rdgDoubleArb`
+rejects a range whose width is not finite then too. Only `rdgKotestRecipe` needs the recipe.
 
 ## Things that surprise newcomers
 

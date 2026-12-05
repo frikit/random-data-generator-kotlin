@@ -224,9 +224,7 @@ class RdgArbTest :
             it("rdgObjectArb rejects a caller-owned random source") {
                 val config = GeneratorConfig.builder().random(Random(42L)).build()
 
-                shouldThrow<IllegalArgumentException> {
-                    rdgReplayObjectArb<SamplePojo>(config).sample(RandomSource.seeded(1L))
-                }
+                shouldThrow<IllegalArgumentException> { rdgReplayObjectArb<SamplePojo>(config) }
             }
         }
     })
