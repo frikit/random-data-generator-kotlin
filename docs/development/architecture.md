@@ -164,6 +164,9 @@ are part of its API.
   initializer where the DSL replaces it.
 - **`rdgIntArb`, `rdgLongArb`, `rdgDoubleArb` and `rdgPickArb`** take no configuration. They give Kotest edge cases
   and shrinkers that stay inside a half-open range, or, for `rdgPickArb`, shrink toward the front of the list.
+  Kotest's integer shrinkers aim at zero and at the values just below a positive number, so in a range that lies
+  below zero they propose little or nothing inside it; there `rdgIntArb` and `rdgLongArb` add the endpoint nearest
+  zero and the five values next to the failing one on that side.
 - **`rdgKotestRecipe(config)`** returns core's portable recipe of `config`, with seed `0` when `config` is
   unseeded, as `GenerationRecipe.serializeForDiagnostics` writes it.
 - **`checkAllWithRecipe`** runs Kotest's `checkAll` with the caller's `PropTestConfig` and property, which has

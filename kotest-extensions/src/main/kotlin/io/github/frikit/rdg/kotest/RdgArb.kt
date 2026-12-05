@@ -142,7 +142,8 @@ private val JDK_PACKAGES = listOf("java.", "javax.")
  *
  * Kotest's [RandomSource] owns determinism: replaying a failing Kotest seed reproduces the same
  * values. Edge cases cover the attainable bounds plus `-1`, `0`, and `1` when they fall inside the
- * range, and shrinking proposes only in-range values.
+ * range, and shrinking proposes only in-range values: Kotest's candidates, and in a range that lies below zero
+ * also the endpoint nearest zero and the values next to the failing one on that side.
  *
  * @throws IllegalArgumentException when [min] is not less than [max]
  */
@@ -154,7 +155,7 @@ public fun rdgIntArb(
     val lo = min
     val hi = max - 1
     val edges = listOf(lo, hi, -1, 0, 1).filter { it in lo..hi }.distinct()
-    return arbitrary(edges, IntShrinker(lo..hi)) { randomSource ->
+    return arbitrary(edges, intShrinker(lo, hi)) { randomSource ->
         IntGenerator(min, max, kotestChildConfig(randomSource)).generate()
     }
 }
@@ -164,7 +165,8 @@ public fun rdgIntArb(
  *
  * Kotest's [RandomSource] owns determinism: replaying a failing Kotest seed reproduces the same
  * values. Edge cases cover the attainable bounds plus `-1`, `0`, and `1` when they fall inside the
- * range, and shrinking proposes only in-range values.
+ * range, and shrinking proposes only in-range values: Kotest's candidates, and in a range that lies below zero
+ * also the endpoint nearest zero and the values next to the failing one on that side.
  *
  * @throws IllegalArgumentException when [min] is not less than [max]
  */
@@ -176,7 +178,7 @@ public fun rdgLongArb(
     val lo = min
     val hi = max - 1
     val edges = listOf(lo, hi, -1L, 0L, 1L).filter { it in lo..hi }.distinct()
-    return arbitrary(edges, LongShrinker(lo..hi)) { randomSource ->
+    return arbitrary(edges, longShrinker(lo, hi)) { randomSource ->
         LongGenerator(min, max, kotestChildConfig(randomSource)).generate()
     }
 }
@@ -372,6 +374,45 @@ private class SeedRecordingArb<A>(
         return arb.sample(rs)
     }
 }
+
+/**
+ * Kotest's shrinker within [lo]..[hi], with candidates of its own for a range that lies below zero. Kotest shrinks
+ * a number toward zero and, for a positive one, to the values just below it. It has no values just above a
+ * negative one, so in a range below zero most of its candidates, or all, fall outside the range. There this
+ * shrinker adds the endpoint nearest zero and the values next to the number on that side, as many as Kotest gives
+ * a positive number.
+ */
+private fun intShrinker(
+    lo: Int,
+    hi: Int,
+): Shrinker<Int> {
+    val kotest = IntShrinker(lo..hi)
+    if (hi >= 0) {
+        return kotest
+    }
+    return Shrinker { value ->
+        val nearer = (listOf(hi) + (value + NEIGHBOURS downTo value + 1)).filter { it in (value + 1)..hi }
+        (kotest.shrink(value) + nearer).distinct()
+    }
+}
+
+/** As [intShrinker], for longs. */
+private fun longShrinker(
+    lo: Long,
+    hi: Long,
+): Shrinker<Long> {
+    val kotest = LongShrinker(lo..hi)
+    if (hi >= 0) {
+        return kotest
+    }
+    return Shrinker { value ->
+        val nearer = (listOf(hi) + (value + NEIGHBOURS downTo value + 1)).filter { it in (value + 1)..hi }
+        (kotest.shrink(value) + nearer).distinct()
+    }
+}
+
+/** How many values next to a failing number a shrinker proposes, as Kotest's integer shrinkers do. */
+private const val NEIGHBOURS = 5
 
 private class PickShrinker<T>(
     private val source: List<T>,

@@ -157,6 +157,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the property's failure with an `IllegalArgumentException` about the recipe. Both now run the property and report
   its failure with "none:" and the reason in the recipe's place. The overload that takes a factory still rejects a
   random source that a seed cannot replace before sampling.
+- `rdgIntArb` and `rdgLongArb` shrink in a range that lies below zero. Kotest's shrinkers propose values toward
+  zero, which are outside such a range, so `rdgIntArb(-100, -90)` reported whatever value failed first, such as
+  `-97`, although `-91` failed too. The shrinker now also proposes the endpoint nearest zero and the five values
+  next to the failing one on that side, so the same property reports `-91`. Samples do not change, and ranges that
+  reach zero or lie above it shrink as before.
 - `rdgReplayObjectArb` says why a root type fails that object generation cannot fill by itself, as `rdg<T>()` does:
   a generic root is read without its type arguments, and a `String`, a number, a collection, an array or an enum is
   not a class with properties.
