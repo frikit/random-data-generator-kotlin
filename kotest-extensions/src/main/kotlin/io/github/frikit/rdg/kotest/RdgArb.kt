@@ -12,6 +12,7 @@ import io.github.frikit.rdg.generator.base.DoubleGenerator
 import io.github.frikit.rdg.generator.base.IntGenerator
 import io.github.frikit.rdg.generator.base.LongGenerator
 import io.github.frikit.rdg.generator.`object`.ObjectGenerator
+import io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
 import io.github.frikit.rdg.generator.selection.PickGenerator
 import io.kotest.property.Arb
 import io.kotest.property.PropTestConfig
@@ -22,6 +23,8 @@ import io.kotest.property.arbitrary.IntShrinker
 import io.kotest.property.arbitrary.LongShrinker
 import io.kotest.property.arbitrary.arbitrary
 import kotlin.math.nextDown
+import kotlin.reflect.KType
+import kotlin.reflect.typeOf
 
 /**
  * Creates a Kotest [Arb] from a factory that receives a fresh, host-seeded random-data-generator configuration
@@ -46,11 +49,79 @@ public fun <T> rdgArb(
 /**
  * Creates a replay-safe Kotest [Arb] for objects by deriving a fresh random-data-generator configuration from
  * every host [RandomSource] draw, parented by the seed of [config] (`0` when unseeded).
+ *
+ * Each sample is what core's `ObjectGenerator` gives for `T` and that configuration:
+ * - An immutable Kotlin class, such as a data class, is built by the construction adapter of
+ *   `random-data-generator-kotlin-dsl`, which this module does not bring. Add that module to the test classpath;
+ *   without it a sample fails with a message that names it.
+ * - With the default [config], a property that its class initializes keeps that value, so `var name: String = ""`
+ *   stays `""` in every sample, where the Kotlin DSL's `rdg<T>()` generates it. Pass a configuration built with
+ *   `objectOverrideDefaultInitialization(true)` to generate such properties here too.
+ * - `T` is a class with properties to fill. The type arguments of a generic `T` do not reach object generation, so
+ *   a member whose type is a type parameter needs an override in [config]; sample a `String`, a number, a
+ *   collection or an enum with [rdgArb] and a generator of the value.
  */
 public inline fun <reified T : Any> rdgReplayObjectArb(config: GeneratorConfig = GeneratorConfig.defaults()): Arb<T> =
-    arbitrary { randomSource ->
-        ObjectGenerator(T::class.java, config.forKotestSample(randomSource)).generate()
+    rdgObjectArb(T::class.java, typeOf<T>(), config)
+
+/**
+ * The [Arb] of [rdgReplayObjectArb]. That function is inlined into the caller, so this function is all of this
+ * module that a caller's compiled code names for it: what it does can change without compiling the caller again.
+ * [kotlinType] is the caller's `T` with its type arguments, which [type] has lost.
+ */
+@PublishedApi
+internal fun <T : Any> rdgObjectArb(
+    type: Class<T>,
+    kotlinType: KType,
+    config: GeneratorConfig,
+): Arb<T> {
+    val hint = rootHint(type, kotlinType)
+    return arbitrary { randomSource ->
+        val generator = ObjectGenerator(type, config.forKotestSample(randomSource))
+        try {
+            generator.generate()
+        } catch (failure: ObjectGenerationException) {
+            throw if (hint == null) failure else failure.withHint(hint)
+        }
     }
+}
+
+/**
+ * What to tell the caller when a root of this type fails, or `null` for a class that object generation fills by
+ * itself. Such a root is not rejected when the `Arb` is created, because an override can supply what generation
+ * cannot.
+ */
+private fun rootHint(
+    type: Class<*>,
+    kotlinType: KType,
+): String? =
+    when {
+        type.isEnum || type.isArray || JDK_PACKAGES.any { prefix -> type.name.startsWith(prefix) } -> {
+            "$kotlinType is not a class with properties to fill, which is what rdgReplayObjectArb samples. Use " +
+                "rdgArb with a generator of the value, or give the configuration an override for the type."
+        }
+
+        type.typeParameters.isNotEmpty() -> {
+            "The root type is read as the class ${type.name}, without the type arguments of $kotlinType, so a " +
+                "member whose type is a type parameter has no type to generate. Sample a class that declares a " +
+                "property of type $kotlinType, or give the configuration an override for each such member."
+        }
+
+        else -> {
+            null
+        }
+    }
+
+/** This failure with [hint] added to its message, and itself as the cause. */
+private fun ObjectGenerationException.withHint(hint: String): ObjectGenerationException {
+    val text = "$message\n$hint"
+    return context
+        .map { context -> ObjectGenerationException(text, context, this) }
+        .orElseGet { ObjectGenerationException(text, this) }
+}
+
+/** The packages of the JDK's own types, such as `String`, `Integer`, `List` and `LocalDate`. */
+private val JDK_PACKAGES = listOf("java.", "javax.")
 
 /**
  * Creates a shrinking-aware Kotest [Arb] of ints in random-data-generator's half-open range [[min], [max]).
@@ -242,8 +313,7 @@ private class PickShrinker<T>(
     }
 }
 
-@PublishedApi
-internal fun GeneratorConfig.forKotestSample(randomSource: RandomSource): GeneratorConfig {
+private fun GeneratorConfig.forKotestSample(randomSource: RandomSource): GeneratorConfig {
     val recipe = kotestPortableRecipe()
     val hostDraw = randomSource.random.nextLong()
     val childSeed =

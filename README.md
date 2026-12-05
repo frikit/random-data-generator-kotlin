@@ -137,6 +137,15 @@ Kotest seed that a failure prints replays it. `checkAllWithRecipe` adds the conf
 message. `rdgReplayObjectArb<T>()` samples objects, and `rdgIntArb`, `rdgLongArb`, `rdgDoubleArb` and `rdgPickArb`
 shrink within their range.
 
+`rdgReplayObjectArb<T>()` gives what core's object generation gives, which differs from `rdg<T>()` in two ways:
+
+- A data class or another immutable Kotlin class is built by the construction adapter in
+  `random-data-generator-kotlin-dsl`. The Kotest module does not bring that module, so add both to sample such a
+  class.
+- With the default configuration a property keeps the value that its class initializes it with, so
+  `var name: String = ""` stays `""`. Pass a configuration built with `objectOverrideDefaultInitialization(true)` to
+  generate such properties, as the DSL does.
+
 ## Build and verify locally
 
 Ensure `java -version` reports Java 21+ before running the local checks.

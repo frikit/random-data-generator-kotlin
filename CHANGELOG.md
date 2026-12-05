@@ -35,6 +35,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the return type, and `ObjectGenerator.generate()`. It now names two functions of this module, which take the
   caller's type with its type arguments and return core's `Generator`, so a later change behind them needs no new
   build of the caller. Code compiled against the earlier form must be compiled again; source code is unchanged.
+- **Breaking for compiled callers, before 1.0.0:** `rdgReplayObjectArb` is inlined into its callers, whose compiled
+  code named core's `ObjectGenerator` constructor, the internal `forKotestSample` and Kotest's `arbitrary` builder.
+  It now names one function of this module, which takes the caller's type with its type arguments. Code compiled
+  against the earlier form must be compiled again; source code is unchanged.
 - A rule for a property reference is typed by the property. `rule(Person::age) { "text" }`, `rule(Person::name) {
   null }` for a property that is not nullable, and a list of the wrong element type compiled before and failed when
   an object was generated, or put the wrong element into the collection; they no longer compile.
@@ -124,6 +128,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   type arguments for: register a rule for each member whose type is a type parameter, or generate a class that
   holds the generic type as a property. A root that a rule makes work, such as
   `rdg<String> { ruleForType<String> { "x" } }`, works as before.
+- `rdgReplayObjectArb` says why a root type fails that object generation cannot fill by itself, as `rdg<T>()` does:
+  a generic root is read without its type arguments, and a `String`, a number, a collection, an array or an enum is
+  not a class with properties.
+- The KDoc of `rdgReplayObjectArb` and the README say what the `Arb` needs and does, which they did not: an
+  immutable Kotlin class is sampled only with `random-data-generator-kotlin-dsl` on the classpath too, which the
+  Kotest module does not bring, and the default configuration keeps a property's initializer, so
+  `var name: String = ""` stays `""` unless the configuration sets `objectOverrideDefaultInitialization(true)`.
+  Neither behaviour changes.
 - A `null` in a collection, an array or a map whose Kotlin element type is not nullable no longer reaches the
   constructor. Core gives `null` where a type refers to itself, so `data class Node(val children: List<Node>)` was
   generated with `children = [null]`, which failed later, far from its cause. Generation now fails with "Kotlin

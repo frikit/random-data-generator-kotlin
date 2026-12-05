@@ -156,7 +156,12 @@ are part of its API.
   [determinism](determinism-and-compatibility.md#how-the-kotest-adapters-seed-a-sample)), so samples share no
   generator state.
 - **`rdgReplayObjectArb<T>(config)`** is the same for an `ObjectGenerator` of `T`; it is `inline` and `reified`,
-  and calls the `@PublishedApi internal` extension `forKotestSample` that derives the sample's configuration.
+  and only calls the `@PublishedApi internal` function `rdgObjectArb(T::class.java, typeOf<T>(), config)`, the one
+  member of this module that a compiled caller names for it. As in the DSL, core takes a `Class`, so a generic
+  root loses its type arguments, and the `Arb` adds the reason to the failure of such a root and of one that is not
+  a class with properties. The module does not depend on `kotlin-dsl`, so an immutable Kotlin class is sampled only
+  when that module is on the classpath too, and the default configuration is core's, which keeps a property's
+  initializer where the DSL replaces it.
 - **`rdgIntArb`, `rdgLongArb`, `rdgDoubleArb` and `rdgPickArb`** take no configuration. They give Kotest edge cases
   and shrinkers that stay inside a half-open range, or, for `rdgPickArb`, shrink toward the front of the list.
 - **`rdgKotestRecipe(config)`** returns core's portable recipe of `config`, with seed `0` when `config` is
