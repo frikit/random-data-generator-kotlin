@@ -114,10 +114,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the value that the value class wraps.
 - A rule for a `val` that a Kotlin class initializes in its body, such as `val total = qty * price`, was accepted
   and never applied. It now fails when the generator is built, as a rule for a computed or delegated property does.
-- `exclude` of a constructor parameter that is required and not nullable fails when the generator is built, with an
-  `IllegalArgumentException` that names the parameter, instead of when the first object is generated. This holds
-  for a class that the construction adapter builds. Core builds a `@JvmRecord` class itself, so excluding a
-  component of one behaves as before: a primitive component gets its default, such as `0`.
+- `exclude` of a constructor parameter that is required and not nullable is not rejected when the generator is
+  built. It fails, as before, when an object is generated through that constructor, with "Excluded Kotlin
+  constructor parameter 'name' of … is required and not nullable". Only there is it known that the constructor
+  runs: an `object` of a sealed class, a `@JvmRecord` class, whose excluded primitive component gets its default,
+  and a type that a rule supplies are not built through it.
 - `ruleForType<Int> { … }` followed by `ruleForType(Int::class.javaPrimitiveType!!) { … }` is a duplicate type rule,
   as two rules for one form are; before, the second replaced the first.
 - A class with only `var` properties and a default on some of its constructor parameters, such as
@@ -126,7 +127,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   With `constructionPolicy(UNSAFE_CONSTRUCTOR_BYPASS)` core built such a class without calling a constructor and
   generated every property. The construction adapter cannot see the policy, so the class is built through its
   primary constructor there too: `label` keeps its default, the other values change for the same seed, and
-  `exclude` of a required parameter that is not nullable fails when the generator is built.
+  `exclude` of a required parameter that is not nullable fails when an object is generated.
 - A value class whose parameter has a default, such as `value class Code(val text: String = "none")`, failed with
   "This callable does not support a default call" when it was generated itself, as in `rdg<Code>()`, or as an
   element of a collection. It keeps its default there, and its `init` block runs, also where a secondary

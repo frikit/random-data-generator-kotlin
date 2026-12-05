@@ -42,20 +42,32 @@ class DataClassExclusionTest {
     }
 
     @Test
-    fun excludedRequiredNonNullConstructorPropertyFailsWhenTheGeneratorIsBuilt() {
-        val failure =
-            assertThrows(IllegalArgumentException::class.java) {
-                rdgGenerator<ExcludedDataCompany> {
-                    exclude(ExcludedDataCompany::name)
-                }
+    fun excludedRequiredNonNullConstructorPropertyFailsWhenItsConstructorRuns() {
+        val generator = rdgGenerator<ExcludedDataCompany> { exclude(ExcludedDataCompany::name) }
+
+        val failure = assertThrows(ObjectGenerationException::class.java) { generator.generate() }
+
+        assertTrue(
+            generateSequence<Throwable>(failure) { it.cause }.any {
+                it.message ==
+                    "Excluded Kotlin constructor parameter 'name' of ${ExcludedDataCompany::class.java.name} is " +
+                    "required and not nullable"
+            },
+            "the failure must name the excluded required parameter: $failure",
+        )
+    }
+
+    @Test
+    fun excludedRequiredParameterIsNoErrorWhereItsConstructorDoesNotRun() {
+        val singleton = rdg<ExcludedState> { exclude(ExcludedState::tag) }
+        val ruled =
+            rdg<ExcludedFixed> {
+                ruleForType<ExcludedFixed> { ExcludedFixed(99) }
+                exclude(ExcludedFixed::count)
             }
 
-        assertEquals(
-            "Cannot exclude 'name' of ${ExcludedDataCompany::class.java.name}: its constructor parameter is " +
-                "required and not nullable; give the parameter a default, make it nullable, or register a rule " +
-                "instead",
-            failure.message,
-        )
+        assertEquals(4, singleton.tag, "the only subclass is an object, which no constructor call builds")
+        assertEquals(ExcludedFixed(99), ruled, "a rule for the root type gives the object")
     }
 
     @Test
@@ -132,4 +144,14 @@ value class RecordCode(
 @JvmRecord
 data class ExcludedRecordCode(
     val code: RecordCode,
+)
+
+sealed class ExcludedState(
+    val tag: Int,
+) {
+    object Ready : ExcludedState(4)
+}
+
+data class ExcludedFixed(
+    val count: Int,
 )

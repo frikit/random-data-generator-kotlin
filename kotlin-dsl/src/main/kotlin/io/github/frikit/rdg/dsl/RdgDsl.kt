@@ -301,11 +301,14 @@ public class RdgBuilder<T : Any>
          * The exclusion is scoped to the generated (root) type's field: a nested object's field with
          * the same name is still generated. A field inherited from a superclass is matched by that
          * superclass field wherever it appears in the object graph. Computed and delegated properties
-         * have no backing field to exclude and are rejected when the generator is built. So is a
-         * constructor parameter that is required and not nullable, which has no value to fall back on: an
-         * excluded parameter with a default keeps it, and a nullable one is `null`. A `@JvmRecord` class is
-         * built by the object engine itself, which gives an excluded primitive component its default, such
-         * as `0`, and fails for another required one when an object is generated.
+         * have no backing field to exclude and are rejected when the generator is built.
+         *
+         * Where an object is built through its primary constructor, an excluded parameter with a default
+         * keeps it and a nullable one is `null`. One that is required and not nullable has no value to fall
+         * back on, so generating such an object fails, with a message that names the parameter. That is
+         * decided when the constructor is called, not when the generator is built: an `object`, a
+         * `@JvmRecord` class, whose excluded primitive component gets its default, and a type that a rule
+         * supplies are not built through that constructor.
          */
         public fun exclude(property: KProperty1<T, *>) {
             exclude(property.name)
@@ -541,28 +544,19 @@ public class RdgBuilder<T : Any>
                 }.getOrDefault(false)
 
             /**
-             * Returns the backing field an exclusion matches. A constructor parameter that is required and
-             * not nullable cannot be left out of a class that is built through its primary constructor.
+             * Returns the backing field an exclusion matches. Whether a constructor parameter can be left out
+             * is decided where the constructor is called: only there is it known that it runs at all, and not
+             * a singleton, a record or a rule for the type instead.
              */
-            fun excludedField(name: String): Field {
-                val parameter = constructorParameters[name]
-                val field =
-                    fields[name] ?: if (parameter != null) {
-                        throw IllegalArgumentException(
-                            "Cannot exclude constructor parameter '$name' of ${type.name}: it has no backing " +
-                                "field; declare it as a property or register a rule instead",
-                        )
-                    } else {
-                        throw unresolved(name, "exclusion")
-                    }
-                require(
-                    parameter == null || parameter.isOptional || parameter.type.isMarkedNullable || !adapterBuilds,
-                ) {
-                    "Cannot exclude '$name' of ${type.name}: its constructor parameter is required and not " +
-                        "nullable; give the parameter a default, make it nullable, or register a rule instead"
+            fun excludedField(name: String): Field =
+                fields[name] ?: if (name in constructorParameters) {
+                    throw IllegalArgumentException(
+                        "Cannot exclude constructor parameter '$name' of ${type.name}: it has no backing " +
+                            "field; declare it as a property or register a rule instead",
+                    )
+                } else {
+                    throw unresolved(name, "exclusion")
                 }
-                return field
-            }
 
             private fun unresolved(
                 name: String,
