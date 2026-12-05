@@ -71,6 +71,8 @@ class RuleTypingTest :
                         shouldThrow<RuntimeException> { rdg<RuledCounter> { rule("count") { null } } },
                         shouldThrow<RuntimeException> { rdg<RuledLate> { rule("late") { null } } },
                         shouldThrow<RuntimeException> { rdg<RuledChild> { rule("inherited") { null } } },
+                        shouldThrow<RuntimeException> { rdg<RuledBoundedText> { rule("entry") { null } } },
+                        shouldThrow<RuntimeException> { rdg<RuledSlot<String>> { rule("item") { null } } },
                     )
 
                 failures.map { failure -> failure.messages().last() } shouldBe
@@ -83,6 +85,10 @@ class RuleTypingTest :
                             "nullable",
                         "The rule for 'inherited' of ${RuledChild::class.java.name} gave null, but the property " +
                             "is not nullable",
+                        "The rule for 'entry' of ${RuledBoundedText::class.java.name} gave null, but the property " +
+                            "is not nullable",
+                        "The rule for 'item' of ${RuledSlot::class.java.name} gave null, but the property is not " +
+                            "nullable",
                     )
             }
 
@@ -110,10 +116,12 @@ class RuleTypingTest :
 
             it("accepts null where the property's type does not say that it holds none") {
                 val platform = rdg<RuledPlatform> { rule("version") { null } }
-                val generic = rdg<RuledSlot<String>> { rule("item") { null } }
+                val unbounded = rdg<RuledOpenText> { rule("entry") { null } }
+                val optional = rdg<RuledOptional<String>> { rule("item") { null } }
 
                 (platform.version as String?) shouldBe null
-                generic.filled() shouldBe false
+                unbounded.entry shouldBe null
+                optional.item shouldBe null
             }
 
             it("accepts a value of the field's type and null for a nullable field") {
@@ -160,10 +168,30 @@ class RuledPlatform {
     var version = System.getProperty("java.version")
 }
 
+/** A property of a type parameter whose bound rules `null` out for every binding. */
 class RuledSlot<T : Any> {
     lateinit var item: T
+}
 
-    fun filled(): Boolean = ::item.isInitialized
+open class RuledBounded<T : CharSequence>(
+    initial: T,
+) {
+    var entry: T = initial
+}
+
+class RuledBoundedText : RuledBounded<String>("set")
+
+/** A property of a type parameter without a bound, which may stand for a nullable type. */
+open class RuledOpen<T>(
+    initial: T,
+) {
+    var entry: T = initial
+}
+
+class RuledOpenText : RuledOpen<String?>("set")
+
+class RuledOptional<T : Any> {
+    var item: T? = null
 }
 
 @JvmInline

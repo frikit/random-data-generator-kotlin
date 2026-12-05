@@ -12,10 +12,10 @@ import io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationExcepti
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
 import java.util.Random
-import kotlin.reflect.KClass
 import kotlin.reflect.KParameter
 import kotlin.reflect.KProperty1
 import kotlin.reflect.KType
+import kotlin.reflect.KTypeParameter
 import kotlin.reflect.full.declaredMemberProperties
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
@@ -560,13 +560,21 @@ public class RdgBuilder<T : Any>
 
             /**
              * Whether [field] backs a Kotlin property whose type says that it holds no `null`. A Java field
-             * says nothing, nor does a property whose type comes from Java, which reflection marks with `!`,
-             * or is a type parameter, which may stand for a nullable type.
+             * says nothing, nor does a property whose type comes from Java, which reflection marks with `!`.
              */
-            private fun holdsNoNull(field: Field): Boolean {
-                val declared = declaredType(field) ?: return false
-                return !declared.isMarkedNullable && declared.classifier is KClass<*> &&
-                    !declared.toString().endsWith("!")
+            private fun holdsNoNull(field: Field): Boolean = declaredType(field)?.let(::holdsNoNull) ?: false
+
+            /**
+             * Whether a value of [type] is never `null`. A type parameter holds none where one of its bounds
+             * holds none, as `T : Any` and `T : CharSequence` do for every type they stand for; one without
+             * such a bound may stand for a nullable type.
+             */
+            private fun holdsNoNull(type: KType): Boolean {
+                if (type.isMarkedNullable || type.toString().endsWith("!")) {
+                    return false
+                }
+                val classifier = type.classifier
+                return classifier !is KTypeParameter || classifier.upperBounds.any(::holdsNoNull)
             }
 
             /**
