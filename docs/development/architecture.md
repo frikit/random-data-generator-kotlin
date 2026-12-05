@@ -125,7 +125,9 @@ immutable Kotlin class with a message that names `random-data-generator-kotlin-d
   a collection or an array, or a `null` key or value of a map, whose Kotlin type is not nullable fails with the
   member path, such as `Node.children[0]`: the constructor would take it, since the JVM does not check type
   arguments. An element whose type is a type parameter is not checked, because the adapter cannot see what it is
-  bound to.
+  bound to. The check reads only a `Collection`, a `Map` or an array whose declared type is an array or a type of
+  `java.util`: another `Iterable` may give its elements once, and the type arguments of a caller's own class need
+  not be the types of its elements.
 - **Mutable collections.** Core gives a `List` and a `Map` that cannot change. Where a parameter's Kotlin type
   declares a `MutableList`, `MutableSet` or `MutableMap`, at any depth, the adapter passes a copy in an `ArrayList`,
   a `LinkedHashSet` or a `LinkedHashMap` with the same elements in the same order. Reflection gives a mutable

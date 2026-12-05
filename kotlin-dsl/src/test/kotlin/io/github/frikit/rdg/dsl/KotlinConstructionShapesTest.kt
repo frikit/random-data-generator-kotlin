@@ -203,6 +203,29 @@ class KotlinConstructionShapesTest :
                 generic.box.items.toSet() shouldBe setOf(null)
             }
 
+            it("checks a list that a rule gives the parameter") {
+                val failure =
+                    shouldThrow<ObjectGenerationException> {
+                        rdg<ElementHolder> { rule("items") { listOf(ElementItem(1), null) } }
+                    }
+
+                failure.messages().joinToString("\n") shouldContain "Kotlin non-null element 'ElementHolder.items[1]'"
+            }
+
+            it("leaves an iterable that is not a collection unread, since it may be readable only once") {
+                val bag = rdg<OneShotBag> { rule(OneShotBag::numbers) { OneShot(listOf(42).iterator()) } }
+
+                bag.numbers.toList() shouldBe listOf(42)
+            }
+
+            it("does not take the type arguments of a caller's own class for the types of its elements") {
+                val iterable = rdg<OddBag> { rule(OddBag::odd) { Odd<Int>(listOf(null)) } }
+                val list = rdg<OddListBag> { rule(OddListBag::odd) { OddList<Int>(listOf(null)) } }
+
+                iterable.odd.toList() shouldBe listOf(null)
+                list.odd shouldBe listOf(null)
+            }
+
             it("accepts a list whose elements are all there") {
                 rdg<ElementHolder> { config { seed(7L) } }.items shouldNotBe emptyList<ElementItem>()
             }
@@ -314,6 +337,39 @@ data class ElementArrayHolder(
 
 data class NullableElementHolder(
     val items: List<ElementItem?>,
+)
+
+class OneShot(
+    private val once: Iterator<Int>,
+) : Iterable<Int> {
+    override fun iterator(): Iterator<Int> = once
+}
+
+data class OneShotBag(
+    val numbers: Iterable<Int>,
+)
+
+class Odd<T>(
+    private val items: List<String?>,
+) : Iterable<String?> {
+    override fun iterator(): Iterator<String?> = items.iterator()
+}
+
+data class OddBag(
+    val odd: Odd<Int>,
+)
+
+class OddList<T>(
+    private val items: List<String?>,
+) : AbstractList<String?>() {
+    override val size: Int
+        get() = items.size
+
+    override fun get(index: Int): String? = items[index]
+}
+
+data class OddListBag(
+    val odd: OddList<Int>,
 )
 
 data class GenericElements<T>(

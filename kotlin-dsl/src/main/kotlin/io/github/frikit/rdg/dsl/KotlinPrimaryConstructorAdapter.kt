@@ -194,7 +194,9 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
      * Fails where [value] holds a `null` in a place that its Kotlin [type] declares not nullable: an element of
      * a collection or an array, or a key or a value of a map, at any depth. The constructor would take such a
      * value, since the JVM does not check type arguments, and the `null` would surface far from its cause. An
-     * element whose type is a type parameter may be bound to a nullable type, so it is not checked.
+     * element whose type is a type parameter may be bound to a nullable type, so it is not checked. Only a
+     * collection, a map and an array are read, which can be read again; another `Iterable` may give its elements
+     * once only, and reading it here would leave the constructor an empty one.
      */
     private fun requireElements(
         context: ObjectConstructionContext<*>,
@@ -202,14 +204,14 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
         value: Any?,
         path: String,
     ) {
-        val arguments = type.arguments.map { projection -> projection.type }
+        val arguments = elementTypes(type) ?: return
         val elements: List<Pair<KType?, Any?>> =
             when {
                 value is Map<*, *> && arguments.size == 2 -> {
                     value.entries.flatMap { entry -> listOf(arguments[0] to entry.key, arguments[1] to entry.value) }
                 }
 
-                value is Iterable<*> && arguments.size == 1 -> {
+                value is Collection<*> && arguments.size == 1 -> {
                     value.map { element -> arguments[0] to element }
                 }
 
@@ -233,6 +235,21 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
                 )
             }
             requireElements(context, elementType, element, elementPath)
+        }
+    }
+
+    /**
+     * The types of the elements of a value of [type], or `null` where the type arguments of [type] do not say
+     * them. An array and the collections and maps of `java.util`, which Kotlin's collection types are on the JVM,
+     * declare their elements as their type arguments. A class of the caller's own may declare anything: the
+     * elements of `class Rows<T> : List<String?>` are not of type `T`.
+     */
+    private fun elementTypes(type: KType): List<KType?>? {
+        val declared = type.jvmErasure.java
+        return if (declared.isArray || declared.name.startsWith(JDK_COLLECTIONS_PACKAGE)) {
+            type.arguments.map { projection -> projection.type }
+        } else {
+            null
         }
     }
 
@@ -515,6 +532,9 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
         /** The static functions that Kotlin compiles into a value class. */
         private const val VALUE_CLASS_DEFAULT = "constructor-impl\$default"
         private const val VALUE_CLASS_BOX = "box-impl"
+
+        /** The package of the JDK's collections and maps, such as `List`, `LinkedList` and `Map`. */
+        private const val JDK_COLLECTIONS_PACKAGE = "java.util."
 
         /** How reflection names the mutable collection interfaces: `kotlin.collections.MutableList` and the others. */
         private const val MUTABLE_COLLECTION_PREFIX = "kotlin.collections.Mutable"

@@ -179,7 +179,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   generated with `children = [null]`, which failed later, far from its cause. Generation now fails with "Kotlin
   non-null element 'Node.children[0]' of … resolved to null", as it already did for a parameter that is not
   nullable. Until core stops giving `null` there, declare the element type nullable or register a rule for the
-  property.
+  property. The check reads a collection, a map or an array whose declared type is an array or a type of
+  `java.util`, which Kotlin's `List`, `Set` and `Map` are. It leaves any other `Iterable` unread, which may give
+  its elements only once, and a collection class of the caller's own, whose type arguments need not be the types
+  of its elements.
 - An `object` or a companion object that a private class declares, such as a private `data object` of a sealed
   class, failed with "Could not construct type"; generation returns its instance.
 - A class with a `val` and only secondary constructors failed with the advice to add
