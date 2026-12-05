@@ -326,13 +326,36 @@ class KotlinConstructionShapesTest :
                     "Kotlin non-null element 'ElementWrapHolder.wrap[0]'"
             }
 
-            it("checks a list that a rule gives the parameter") {
-                val failure =
-                    shouldThrow<ObjectGenerationException> {
-                        rdg<ElementHolder> { rule("items") { listOf(ElementItem(1), null) } }
-                    }
+            it("passes on what a rule gives the parameter unread, which is the caller's own object") {
+                val unreadable = Unreadable()
+                val withNull = listOf(ElementItem(1), null)
 
-                failure.messages().joinToString("\n") shouldContain "Kotlin non-null element 'ElementHolder.items[1]'"
+                val unread = rdg<UnreadHolder> { rule(UnreadHolder::rows) { unreadable } }
+                val holder = rdg<ElementHolder> { rule("items") { withNull } }
+
+                unread.rows shouldBeSameInstanceAs unreadable
+                holder.items shouldBeSameInstanceAs withNull
+            }
+
+            it("passes on a collection that a type rule gives as an element unread") {
+                val unreadable = Unreadable()
+
+                val nested = rdg<UnreadNestedHolder> { ruleForType<List<Int>> { unreadable } }
+
+                nested.byName.values.forEach { rows -> rows shouldBeSameInstanceAs unreadable }
+                nested.byName.isEmpty() shouldBe false
+            }
+
+            it("takes what a rule gives a parameter whose type argument is projected in") {
+                val items = mutableListOf<Any?>(null, 3)
+
+                rdg<SinkHolder> { rule(SinkHolder::items) { items } }.items shouldBeSameInstanceAs items
+            }
+
+            it("does not check the elements of a type argument that is projected in, which may hold null") {
+                val sink = rdg<ElementSinkHolder> { ruleForType<ElementItem?> { null } }
+
+                sink.items.toSet() shouldBe setOf<Any?>(null)
             }
 
             it("leaves an iterable that is not a collection unread, since it may be readable only once") {
@@ -526,6 +549,32 @@ data class ElementWrapHolder(
 
 data class NullableElementHolder(
     val items: List<ElementItem?>,
+)
+
+/** A list that fails when it is read through its iterator. */
+class Unreadable : AbstractList<Int>() {
+    override val size: Int
+        get() = 2
+
+    override fun get(index: Int): Int = index
+
+    override fun iterator(): Iterator<Int> = error("the list was read")
+}
+
+data class UnreadHolder(
+    val rows: List<Int>,
+)
+
+data class UnreadNestedHolder(
+    val byName: Map<String, List<Int>>,
+)
+
+class SinkHolder(
+    val items: MutableList<in String>,
+)
+
+class ElementSinkHolder(
+    val items: MutableList<in ElementItem>,
 )
 
 class OneShot(

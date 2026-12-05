@@ -143,7 +143,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   or a map that cannot change, so the first `add` or `put` threw `UnsupportedOperationException`. A class that the
   construction adapter builds, which is one with a `val`, a default parameter or a value-class parameter, now gets
   an `ArrayList`, a `LinkedHashSet` or a `LinkedHashMap` with the same elements in the same order; the values of a
-  seed do not change. A collection that a rule gives for the parameter is passed as the rule gave it. A parameter
+  seed do not change. A collection that a rule gives, for the parameter or as an element, is passed as the rule
+  gave it. A parameter
   declared as a collection class, such as `ArrayList<MutableList<String>>`, keeps what core gave, with the lists
   inside it as they were. A property that core fills as a field, such as `var tags = mutableListOf<String>()` in a
   class body or any property of a class with only `var` properties and no default, still holds core's unmodifiable
@@ -197,10 +198,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   generated with `children = [null]`, which failed later, far from its cause. Generation now fails with "Kotlin
   non-null element 'Node.children[0]' of … resolved to null", as it already did for a parameter that is not
   nullable. Until core stops giving `null` there, declare the element type nullable or register a rule for the
-  property. The check reads a collection, a map or an array whose declared type is an array or a type of
-  `java.util`, which Kotlin's `List`, `Set` and `Map` are. It leaves any other `Iterable` unread, which may give
-  its elements only once, and a collection class of the caller's own, whose type arguments need not be the types
-  of its elements.
+  property. The check is for what generation produced. What a rule gives, for the parameter or as a type rule for
+  a collection inside it, is the caller's own object: it reaches the constructor as the rule gave it, and is not
+  read, copied or checked. In what generation produced, the check reads a collection, a map or an array whose
+  declared type is an array or a type of `java.util`, which Kotlin's `List`, `Set` and `Map` are, and skips a
+  type argument that is projected `in`, whose elements may be `null`.
 - An `object` or a companion object that a private class declares, such as a private `data object` of a sealed
   class, failed with "Could not construct type"; generation returns its instance.
 - A class with a `val` and only secondary constructors failed with the advice to add

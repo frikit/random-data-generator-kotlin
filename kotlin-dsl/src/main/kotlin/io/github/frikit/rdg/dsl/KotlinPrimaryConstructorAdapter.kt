@@ -20,6 +20,7 @@ import kotlin.reflect.KParameter
 import kotlin.reflect.KType
 import kotlin.reflect.KTypeParameter
 import kotlin.reflect.KTypeProjection
+import kotlin.reflect.KVariance
 import kotlin.reflect.full.createType
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
@@ -201,50 +202,58 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
     }
 
     /**
-     * Fails where [value] holds a `null` in a place that its Kotlin [type] declares not nullable: an element of
-     * a collection or an array, or a key or a value of a map, at any depth. The constructor would take such a
-     * value, since the JVM does not check type arguments, and the `null` would surface far from its cause. An
-     * element whose type is a type parameter may be bound to a nullable type, so it is not checked. Only a
-     * collection, a map and an array are read, which can be read again; another `Iterable` may give its elements
-     * once only, and reading it here would leave the constructor an empty one.
+     * Fails where [value], which the object engine generated for [member], holds a `null` in a place that its
+     * Kotlin [type] declares not nullable: an element of a collection or an array, or a key or a value of a map,
+     * at any depth. The constructor would take such a value, since the JVM does not check type arguments, and the
+     * `null` would surface far from its cause. An element whose type is a type parameter may be bound to a
+     * nullable type, so it is not checked. Nor is what a rule gave, at any depth: that is the caller's own
+     * object, which is passed on unread.
      */
     private fun requireElements(
-        context: ObjectConstructionContext<*>,
+        member: Member,
         type: KType,
         value: Any?,
         path: String,
     ) {
         val arguments = elementTypes(type) ?: return
-        val elements: List<Pair<KType?, Any?>> =
-            when {
-                value is Map<*, *> && arguments.size == 2 -> {
-                    value.entries.flatMap { entry -> listOf(arguments[0] to entry.key, arguments[1] to entry.value) }
-                }
-
-                value is Collection<*> && arguments.size == 1 -> {
-                    value.map { element -> arguments[0] to element }
-                }
-
-                value is Array<*> && arguments.size == 1 -> {
-                    value.map { element -> arguments[0] to element }
-                }
-
-                else -> {
-                    return
+        if (member.ruled(type)) {
+            return
+        }
+        when {
+            value is Map<*, *> && arguments.size == 2 -> {
+                value.entries.forEachIndexed { index, entry ->
+                    requireElement(member, arguments[0], entry.key, path, index)
+                    requireElement(member, arguments[1], entry.value, path, index)
                 }
             }
-        val perEntry = if (value is Map<*, *>) 2 else 1
-        elements.forEachIndexed { index, (elementType, element) ->
-            val elementPath = "$path[${index / perEntry}]"
-            if (elementType == null) {
-                return@forEachIndexed
+
+            value is Collection<*> && arguments.size == 1 -> {
+                value.forEachIndexed { index, element -> requireElement(member, arguments[0], element, path, index) }
             }
-            if (element == null && !elementType.isMarkedNullable && elementType.classifier !is KTypeParameter) {
-                throw IllegalStateException(
-                    "Kotlin non-null element '$elementPath' of ${context.type.name} resolved to null",
-                )
+
+            value is Array<*> && arguments.size == 1 -> {
+                value.forEachIndexed { index, element -> requireElement(member, arguments[0], element, path, index) }
             }
-            requireElements(context, elementType, element, elementPath)
+        }
+    }
+
+    /** Checks the [element] at [index] of the collection, map or array at [path], whose elements are of [type]. */
+    private fun requireElement(
+        member: Member,
+        type: KType?,
+        element: Any?,
+        path: String,
+        index: Int,
+    ) {
+        if (type == null) {
+            return
+        }
+        if (element != null) {
+            requireElements(member, type, element, "$path[$index]")
+        } else if (!type.isMarkedNullable && type.classifier !is KTypeParameter) {
+            throw IllegalStateException(
+                "Kotlin non-null element '$path[$index]' of ${member.context.type.name} resolved to null",
+            )
         }
     }
 
@@ -252,26 +261,29 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
      * The types of the elements of a value of [type], or `null` where the type arguments of [type] do not say
      * them. An array and the collections and maps of `java.util`, which Kotlin's collection types are on the JVM,
      * declare their elements as their type arguments. A class of the caller's own may declare anything: the
-     * elements of `class Rows<T> : List<String?>` are not of type `T`.
+     * elements of `class Rows<T> : List<String?>` are not of type `T`. A type argument that is projected `in`
+     * says what may be put in, not what is there, so its elements have no type here, as those of `*` have none.
      */
     private fun elementTypes(type: KType): List<KType?>? {
         val declared = type.jvmErasure.java
         return if (declared.isArray || declared.name.startsWith(JDK_COLLECTIONS_PACKAGE)) {
-            type.arguments.map { projection -> projection.type }
+            type.arguments.map { projection -> projection.type.takeUnless { projection.variance == KVariance.IN } }
         } else {
             null
         }
     }
 
     /**
-     * [value] with a mutable collection wherever its Kotlin [type] declares one: the object engine gives a
-     * `List` and a `Map` that cannot change, which a `MutableList` or a `MutableMap` property must not hold.
-     * The copy keeps the elements and their order. Collections inside a read-only collection are replaced in
-     * a copy of it, and a value whose type declares no mutable collection is returned as it is. So is a value
-     * whose declared type is a class, such as `ArrayList` or `LinkedList`, with the collections inside it: the
-     * parameter takes only that class, which a copy is not.
+     * [value], which the object engine generated for [member], with a mutable collection wherever its Kotlin
+     * [type] declares one: the object engine gives a `List` and a `Map` that cannot change, which a `MutableList`
+     * or a `MutableMap` property must not hold. The copy keeps the elements and their order. Collections inside a
+     * read-only collection are replaced in a copy of it, and a value whose type declares no mutable collection is
+     * returned as it is. So is a value whose declared type is a class, such as `ArrayList` or `LinkedList`, with
+     * the collections inside it: the parameter takes only that class, which a copy is not. And so is what a rule
+     * gave, at any depth: that is the caller's own object.
      */
     private fun mutableWhereDeclared(
+        member: Member,
         type: KType?,
         value: Any?,
     ): Any? {
@@ -279,13 +291,16 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
             return value
         }
         val arguments = elementTypes(type) ?: return value
-        val mutable = isMutableCollection(type)
-        val copy = mutableCopy(arguments, mutable, value)
+        if (member.ruled(type)) {
+            return value
+        }
+        val copy = mutableCopy(member, arguments, isMutableCollection(type), value)
         return if (type.jvmErasure.java.isInstance(copy)) copy else value
     }
 
     /** The copy of [value] that [mutableWhereDeclared] gives for a declared interface, or [value] itself. */
     private fun mutableCopy(
+        member: Member,
         arguments: List<KType?>,
         mutable: Boolean,
         value: Any?,
@@ -294,18 +309,21 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
             value is Map<*, *> && arguments.size == 2 -> {
                 val entries =
                     value.entries.associateTo(LinkedHashMap()) { entry ->
-                        mutableWhereDeclared(arguments[0], entry.key) to mutableWhereDeclared(arguments[1], entry.value)
+                        mutableWhereDeclared(member, arguments[0], entry.key) to
+                            mutableWhereDeclared(member, arguments[1], entry.value)
                     }
                 if (mutable) entries else java.util.Collections.unmodifiableMap(entries)
             }
 
             value is Set<*> && arguments.size == 1 -> {
-                val elements = value.mapTo(LinkedHashSet()) { element -> mutableWhereDeclared(arguments[0], element) }
+                val elements =
+                    value.mapTo(LinkedHashSet()) { element -> mutableWhereDeclared(member, arguments[0], element) }
                 if (mutable) elements else java.util.Collections.unmodifiableSet(elements)
             }
 
             value is Collection<*> && arguments.size == 1 -> {
-                val elements = value.mapTo(ArrayList()) { element -> mutableWhereDeclared(arguments[0], element) }
+                val elements =
+                    value.mapTo(ArrayList()) { element -> mutableWhereDeclared(member, arguments[0], element) }
                 if (mutable) elements else java.util.Collections.unmodifiableList(elements)
             }
 
@@ -314,7 +332,7 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
                 val copy = value.copyOf()
                 val component = value.javaClass.componentType
                 value.forEachIndexed { index, element ->
-                    val fitted = mutableWhereDeclared(arguments[0], element)
+                    val fitted = mutableWhereDeclared(member, arguments[0], element)
                     if (component.isInstance(fitted)) {
                         java.lang.reflect.Array
                             .set(copy, index, fitted)
@@ -382,7 +400,7 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
      * parameter's name and constraints, and boxed through its primary constructor, so its `init`
      * block runs; a rule for the parameter or the value class supplies the value class itself. The
      * value that is not a value class is checked for `null` elements and given the mutable collections
-     * that [type] declares, unless a rule gave it: that is the caller's own object, passed as it is. A
+     * that [type] declares, where the object engine generated it; what a rule gave is passed as it is. A
      * [rebuilt] type was built from the type arguments of the value classes that wrap it, so its
      * reflected Java type does not describe it.
      */
@@ -396,8 +414,9 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
         val valueClass = type.jvmErasure
         if (!valueClass.isValue) {
             val value = context.generate(javaTypeOf(type, context.type, rebuilt), valueClass.java, name, element)
-            requireElements(context, type, value, "${context.path}.$name")
-            return if (context.hasExplicitOverride(name, valueClass.java)) value else mutableWhereDeclared(type, value)
+            val member = Member(context, name)
+            requireElements(member, type, value, "${context.path}.$name")
+            return mutableWhereDeclared(member, type, value)
         }
         val constructor = valueClass.primaryConstructor!!.apply { isAccessible = true }
         if (context.hasExplicitOverride(name, valueClass.java)) {
@@ -597,6 +616,18 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
                 .toTypedArray()
 
         override fun getDeclaredAnnotations(): Array<Annotation> = annotations
+    }
+
+    /** A constructor parameter that is being resolved: the construction it belongs to and its name. */
+    private class Member(
+        val context: ObjectConstructionContext<*>,
+        val name: String,
+    ) {
+        /**
+         * Whether a rule gives the values of [type] for this parameter: a rule for the parameter itself, or a
+         * type rule for the class of [type], which also gives the elements of that class inside a collection.
+         */
+        fun ruled(type: KType): Boolean = context.hasExplicitOverride(name, type.jvmErasure.java)
     }
 
     private companion object {

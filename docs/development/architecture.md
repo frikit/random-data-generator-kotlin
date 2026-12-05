@@ -126,14 +126,17 @@ immutable Kotlin class with a message that names `random-data-generator-kotlin-d
   a collection or an array, or a `null` key or value of a map, whose Kotlin type is not nullable fails with the
   member path, such as `Node.children[0]`: the constructor would take it, since the JVM does not check type
   arguments. An element whose type is a type parameter is not checked, because the adapter cannot see what it is
-  bound to. The check reads only a `Collection`, a `Map` or an array whose declared type is an array or a type of
-  `java.util`: another `Iterable` may give its elements once, and the type arguments of a caller's own class need
-  not be the types of its elements.
+  bound to, nor one of a type argument that is projected `in`. The check is for what core generated: where
+  `hasExplicitOverride` says that a rule gives the parameter, or a type rule the class of a collection inside it,
+  that value is the caller's own object and is neither read nor copied. In what core generated the check reads
+  only a `Collection`, a `Map` or an array whose declared type is an array or a type of `java.util`, entry by
+  entry: the type arguments of a caller's own class need not be the types of its elements.
 - **Mutable collections.** Core gives a `List` and a `Map` that cannot change. Where a parameter's Kotlin type
   declares a `MutableList`, `MutableSet` or `MutableMap`, at any depth, also as an element of an array, behind a
   type alias or as the property that a value class wraps, the adapter passes a copy in an `ArrayList`,
   a `LinkedHashSet` or a `LinkedHashMap` with the same elements in the same order. The copy is made of what core
-  generated, never of what a rule gave for the parameter, and only where it fits the parameter: a parameter
+  generated, never of what a rule gave for the parameter or for a collection inside it, and only where it fits
+  the parameter: a parameter
   declared as a class, such as `LinkedList<MutableList<String>>`, keeps core's value as it is. Reflection gives a mutable
   interface and its read-only one the same classifier, so the adapter reads the difference from the type's name.
   The adapter sees only the parameters of the constructors it calls: a property that core fills as a field, in a
