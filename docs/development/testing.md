@@ -55,6 +55,7 @@ each failure against core's changelog:
 | Equivalence with core | `RdgDslTest` | You touch `RdgBuilder` or `ConfigScope`: the DSL must give what core gives for the same configuration. |
 | Clock and base configuration | `ClockAndBaseConfigTest` | You touch `ConfigScope.clock`, `RdgBuilder.config(base)` or `rdgConfig(base)`: a seed and a fixed clock give the same values in any time zone. |
 | One rule, other values unchanged | `IndependentStreamsDslTest` | You touch how rules or exclusions reach core. |
+| Root types | `RootTypeTest` | You touch the reified entry points or what a generic root, or one that is not a class with properties, does. |
 | Construction contract | `KotlinConstructorContractTest`, `KotlinImmutableObjectGenerationTest`, `DataClassExclusionTest` | You touch which parameters the adapter generates, keeps at their default or leaves `null`. |
 | Value classes and sealed types | `KotlinValueClassTest`, `KotlinSealedTypeTest` | You touch boxing, type arguments, or the choice of a subclass. |
 | Annotations through the adapter | `KotlinCoreAnnotationTest` | You touch where the adapter reads a parameter's annotations. |

@@ -30,6 +30,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   such as `rule(Person::name) { "Ada" }`, compiles as before; a function reference or a stored `() -> V` must become
   a lambda, and code compiled against the earlier signatures must be compiled again. A rule's lambda can no longer
   call the functions of the enclosing builder without naming it.
+- **Breaking for compiled callers, before 1.0.0:** `rdg<T>()`, `rdgList` and `rdgGenerator` are inlined into their
+  callers, whose compiled code named the constructor of `RdgBuilder`, its `build()` with core's `ObjectGenerator` as
+  the return type, and `ObjectGenerator.generate()`. It now names two functions of this module, which take the
+  caller's type with its type arguments and return core's `Generator`, so a later change behind them needs no new
+  build of the caller. Code compiled against the earlier form must be compiled again; source code is unchanged.
 - A rule for a property reference is typed by the property. `rule(Person::age) { "text" }`, `rule(Person::name) {
   null }` for a property that is not nullable, and a list of the wrong element type compiled before and failed when
   an object was generated, or put the wrong element into the collection; they no longer compile.
@@ -111,6 +116,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   seed do not change. A property that core fills as a field, such as `var tags = mutableListOf<String>()` in a
   class body or any property of a class with only `var` properties and no default, still holds core's unmodifiable
   `List` or `Map`.
+- A root type that object generation cannot fill by itself fails with the reason. `rdg<Box<String>>()` failed with
+  "Unsupported type at 'Box.value' (declared type T, depth 0)", and `rdg<String>()` with the advice to open
+  `java.lang`; the failure now adds that the root is read as the class `Box` without its type arguments, or that a
+  `String`, a number, a collection, an array or an enum is not a class with properties to fill, and what to do. The
+  type arguments of a generic root still do not reach object generation, which core's `ObjectGenerator` takes no
+  type arguments for: register a rule for each member whose type is a type parameter, or generate a class that
+  holds the generic type as a property. A root that a rule makes work, such as
+  `rdg<String> { ruleForType<String> { "x" } }`, works as before.
 - A `null` in a collection, an array or a map whose Kotlin element type is not nullable no longer reaches the
   constructor. Core gives `null` where a type refers to itself, so `data class Node(val children: List<Node>)` was
   generated with `children = [null]`, which failed later, far from its cause. Generation now fails with "Kotlin

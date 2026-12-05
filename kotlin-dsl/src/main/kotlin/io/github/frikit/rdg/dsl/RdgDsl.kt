@@ -8,14 +8,17 @@ package io.github.frikit.rdg.dsl
 import io.github.frikit.rdg.generator.Generator
 import io.github.frikit.rdg.generator.GeneratorConfig
 import io.github.frikit.rdg.generator.`object`.ObjectGenerator
+import io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
 import java.util.Random
 import kotlin.reflect.KParameter
 import kotlin.reflect.KProperty1
+import kotlin.reflect.KType
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
 import kotlin.reflect.jvm.jvmErasure
+import kotlin.reflect.typeOf
 
 /**
  * Entry point for the random-data-generator Kotlin DSL.
@@ -27,11 +30,16 @@ import kotlin.reflect.jvm.jvmErasure
  *     rule("age") { 30 }
  * }
  * ```
+ *
+ * `T` is a class with properties to fill. The type arguments of a generic `T` do not reach object generation:
+ * `rdg<Box<String>>()` reads `Box`, so a member whose type is a type parameter needs a rule, or `Box<String>` is
+ * generated as a property of another class. A `T` that is not such a class, as a `String`, a number, a collection
+ * or an enum, is generated only from a `ruleForType` for it.
  */
 public inline fun <reified T : Any> rdg(block: RdgBuilder<T>.() -> Unit = {}): T {
-    val builder = RdgBuilder(T::class.java)
+    val builder = rdgBuilder(T::class.java, typeOf<T>())
     builder.block()
-    return builder.build().generate()
+    return builder.generator().generate()
 }
 
 /**
@@ -42,14 +50,16 @@ public inline fun <reified T : Any> rdg(block: RdgBuilder<T>.() -> Unit = {}): T
  *     rule("firstName") { "Ada" }
  * }
  * ```
+ *
+ * `T` is a class with properties to fill, as for [rdg]: a generic `T` loses its type arguments.
  */
 public inline fun <reified T : Any> rdgList(
     count: Int,
     block: RdgBuilder<T>.() -> Unit = {},
 ): List<T> {
-    val builder = RdgBuilder(T::class.java)
+    val builder = rdgBuilder(T::class.java, typeOf<T>())
     builder.block()
-    return builder.build().generateList(count)
+    return builder.generator().generateList(count)
 }
 
 /**
@@ -61,12 +71,26 @@ public inline fun <reified T : Any> rdgList(
  * }
  * val person = gen.generate()
  * ```
+ *
+ * `T` is a class with properties to fill, as for [rdg]: a generic `T` loses its type arguments.
  */
 public inline fun <reified T : Any> rdgGenerator(block: RdgBuilder<T>.() -> Unit = {}): Generator<T> {
-    val builder = RdgBuilder(T::class.java)
+    val builder = rdgBuilder(T::class.java, typeOf<T>())
     builder.block()
-    return builder.build()
+    return builder.generator()
 }
+
+/**
+ * The builder that [rdg], [rdgList] and [rdgGenerator] fill. Those functions are inlined into the caller, so this
+ * function and [RdgBuilder.generator] are all of this module that a caller's compiled code names: what they do can
+ * change without compiling the caller again. [kotlinType] is the caller's `T` with its type arguments, which
+ * [type] has lost.
+ */
+@PublishedApi
+internal fun <T : Any> rdgBuilder(
+    type: Class<T>,
+    kotlinType: KType,
+): RdgBuilder<T> = RdgBuilder(type, kotlinType)
 
 /**
  * Builds a standalone [GeneratorConfig] with the DSL's [ConfigScope].
@@ -119,9 +143,9 @@ public fun rdgConfig(
  */
 @RdgDslMarker
 public class RdgBuilder<T : Any>
-    @PublishedApi
     internal constructor(
         private val type: Class<T>,
+        private val kotlinType: KType,
     ) {
         private var configBuilder =
             GeneratorConfig
@@ -291,8 +315,41 @@ public class RdgBuilder<T : Any>
             exclusions += fieldName
         }
 
+        /**
+         * The generator of what this builder describes: core's object generator, or, for a root type that
+         * object generation cannot fill by itself, one that adds the reason to a failure.
+         */
         @PublishedApi
-        internal fun build(): ObjectGenerator<T> {
+        internal fun generator(): Generator<T> {
+            val generator = build()
+            val hint = rootHint() ?: return generator
+            return HintedGenerator(generator, hint)
+        }
+
+        /**
+         * What to tell the caller when a root of this type fails, or `null` for a class that object generation
+         * fills by itself. Such a root is not rejected here, because a rule can supply what generation cannot.
+         */
+        private fun rootHint(): String? =
+            when {
+                type.isEnum || type.isArray || JDK_PACKAGES.any { prefix -> type.name.startsWith(prefix) } -> {
+                    "$kotlinType is not a class with properties to fill, which is what rdg<T>(), rdgList and " +
+                        "rdgGenerator generate. Generate a class that declares it as a property, or register a " +
+                        "ruleForType for it."
+                }
+
+                type.typeParameters.isNotEmpty() -> {
+                    "The root type is read as the class ${type.name}, without the type arguments of $kotlinType, " +
+                        "so a member whose type is a type parameter has no type to generate. Generate a class " +
+                        "that declares a property of type $kotlinType, or register a rule for each such member."
+                }
+
+                else -> {
+                    null
+                }
+            }
+
+        private fun build(): ObjectGenerator<T> {
             val targets = RuleTargets(type)
             val streams = RuleStreams()
             for ((fieldName, rule) in fieldRules) {
@@ -501,6 +558,9 @@ public class RdgBuilder<T : Any>
             /** The method that Kotlin compiles into a value class to give the value it wraps. */
             private const val VALUE_CLASS_UNBOX = "unbox-impl"
 
+            /** The packages of the JDK's own types, such as `String`, `Integer`, `List` and `LocalDate`. */
+            private val JDK_PACKAGES = listOf("java.", "javax.")
+
             @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
             private val WRAPPER_TO_PRIMITIVE =
                 mapOf<Class<*>, Class<*>>(
@@ -654,6 +714,24 @@ public class RuleScope<V> internal constructor(
 
 /** A rule's lambda as the builder keeps it, whatever value type it was registered with. */
 private typealias Rule = RuleScope<Any?>.() -> Any?
+
+/** A generator that adds [hint] to the failure of [generator], and keeps the failure as the cause. */
+private class HintedGenerator<T : Any>(
+    private val generator: Generator<T>,
+    private val hint: String,
+) : Generator<T> {
+    override fun generate(): T =
+        try {
+            generator.generate()
+        } catch (failure: ObjectGenerationException) {
+            val message = "${failure.message}\n$hint"
+            throw failure.context
+                .map { context -> ObjectGenerationException(message, context, failure) }
+                .orElseGet { ObjectGenerationException(message, failure) }
+        }
+
+    override fun toString(): String = generator.toString()
+}
 
 /**
  * DSL marker to prevent scope leaking.

@@ -57,10 +57,17 @@ Until core is on Maven Central, the core jar comes from Maven local: `scripts/in
 `RdgDsl.kt` compiles to the facade class `RdgDslKt`, which Java callers name. It holds:
 
 - **`rdg<T>()`, `rdgList<T>(count)` and `rdgGenerator<T>()`**, `inline` functions with a `reified` type parameter.
-  Each creates an `RdgBuilder` for `T::class.java`, applies the caller's block, and calls `generate()`,
-  `generateList(count)`, or nothing, on the `ObjectGenerator` that `build()` returns. Because they are inlined into
-  the caller, the `RdgBuilder` constructor and `build()` are `@PublishedApi internal`: Kotlin callers cannot call
-  them, but compiled callers do.
+  Each asks `rdgBuilder(T::class.java, typeOf<T>())` for an `RdgBuilder`, applies the caller's block, and calls
+  `generate()`, `generateList(count)`, or nothing, on the `Generator` that the builder's `generator()` returns.
+  Because they are inlined into the caller, `rdgBuilder` and `generator()` are `@PublishedApi internal`: Kotlin
+  callers cannot call them, but compiled callers do, and they are all of this module that compiled callers name
+  beside the public API, so what happens between them can change without compiling a caller again.
+- **The root type.** Core's `ObjectGenerator` takes a `Class`, so the type arguments of a generic root, which
+  `typeOf<T>()` carries, do not reach it: `rdg<Box<String>>()` generates `Box`, and a member of type `T` fails
+  unless a rule gives it. For such a root, and for one that is not a class with properties (an enum, an array, a
+  type of the JDK such as `String` or `List`), `generator()` returns a wrapper that adds the reason to an
+  `ObjectGenerationException`; for any other class it returns core's `ObjectGenerator` itself. No root is rejected
+  when the generator is built, because a rule can supply what generation cannot.
 - **`RdgBuilder`**, marked `@RdgDslMarker`. It starts from `GeneratorConfig.builder()` with
   `objectOverrideDefaultInitialization(true)`, so rules and generated values also replace property initializers;
   core's `ObjectGenerator` leaves that setting off. `rule(Person::name)` and `rule("name")` register a field rule,
