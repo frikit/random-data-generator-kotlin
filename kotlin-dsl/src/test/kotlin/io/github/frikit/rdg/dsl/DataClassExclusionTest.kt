@@ -5,6 +5,8 @@
  */
 package io.github.frikit.rdg.dsl
 
+import io.github.frikit.rdg.generator.GeneratorConfig
+import io.github.frikit.rdg.generator.`object`.ObjectGenerator
 import io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -40,12 +42,30 @@ class DataClassExclusionTest {
     }
 
     @Test
-    fun excludedRequiredNonNullConstructorPropertyFailsClearly() {
+    fun excludedRequiredNonNullConstructorPropertyFailsWhenTheGeneratorIsBuilt() {
         val failure =
-            assertThrows(ObjectGenerationException::class.java) {
-                rdg<ExcludedDataCompany> {
+            assertThrows(IllegalArgumentException::class.java) {
+                rdgGenerator<ExcludedDataCompany> {
                     exclude(ExcludedDataCompany::name)
                 }
+            }
+
+        assertEquals(
+            "Cannot exclude 'name' of ${ExcludedDataCompany::class.java.name}: its constructor parameter is " +
+                "required and not nullable; give the parameter a default, make it nullable, or register a rule " +
+                "instead",
+            failure.message,
+        )
+    }
+
+    @Test
+    fun excludedRequiredNonNullConstructorPropertyOfANestedTypeFailsWhenAnObjectIsGenerated() {
+        val failure =
+            assertThrows(ObjectGenerationException::class.java) {
+                ObjectGenerator(
+                    ExcludedDataCustomer::class.java,
+                    GeneratorConfig.builder().objectExcludeField("name").build(),
+                ).generate()
             }
 
         assertTrue(

@@ -93,8 +93,10 @@ val user = rdg<User> {
 val users = rdgList<User>(10) { config { seed(42L) } }
 ```
 
-Without `seed(...)` every run gives other values. `ruleForType<T> { }` gives every value of a type, `exclude`
-leaves a property out, and `rdgGenerator<T> { }` returns a reusable generator. `rdgConfig { }` builds a
+Without `seed(...)` every run gives other values. A rule for a property reference is typed by the property, so
+`rule(User::age) { "text" }` does not compile, and a rule's lambda can draw from `random`, its own source that
+follows the seed: `rule(User::age) { random.nextInt(18, 65) }`. `ruleForType<T> { }` gives every value of a type,
+`exclude` leaves a property out, and `rdgGenerator<T> { }` returns a reusable generator. `rdgConfig { }` builds a
 `GeneratorConfig` with the same settings.
 
 With the module on the classpath, core's object generation builds a Kotlin class through its primary constructor,

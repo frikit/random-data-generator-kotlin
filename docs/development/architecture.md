@@ -67,9 +67,17 @@ Until core is on Maven Central, the core jar comes from Maven local: `scripts/in
   `ruleForType` a type rule that also covers the primitive or wrapper form of its type, `exclude` an exclusion, and
   `maxDepth` sets `objectMaxDepth`. A second rule for the same property or type fails at once. `build()` resolves
   each name against the generated type's fields, its superclasses' fields and its primary-constructor parameters,
-  and fails for an unknown name, a computed or delegated property, or the exclusion of a constructor parameter
-  without a backing field. An exclusion applies to the root type's field only, not to a nested field of the same
+  and fails for an unknown name, a computed or delegated property, a rule for a `val` that a Kotlin class
+  initializes in its body, or the exclusion of a constructor parameter that has no backing field or that is
+  required and not nullable. An exclusion applies to the root type's field only, not to a nested field of the same
   name.
+- **`RuleScope<V>`**, marked `@RdgDslMarker`, the receiver of every rule's lambda. Its `random` is the rule's own
+  random source, which `build()` creates on first use from the built configuration's child stream
+  `kotlin-dsl.rule.field.<name>` or `kotlin-dsl.rule.type.<class name>`. The type parameter has no member: a rule
+  for a property reference takes `RuleScope<V>.() -> V`, and because the lambda's receiver names `V`, the compiler
+  takes `V` from the property before it reads the lambda, so a lambda that gives another type does not compile. A
+  rule by name takes `RuleScope<*>.() -> V`; `build()` wraps it in a check that its value is an instance of the
+  field's or parameter's class.
 - **`ConfigScope`**, the receiver of `config { }` and of `rdgConfig { }`. Each of its functions calls the
   `GeneratorConfig.Builder` method of the same meaning: `seed(Long)`, `seed(String)`, `locale`, `stringLength`,
   `collectionSize`, `objectMaxDepth`, `objectUniqueFields`, `constructionPolicy`, `generationReportListener` and

@@ -6,7 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `RuleScope`, the receiver of every rule's lambda in the Kotlin DSL. Its `random` is the rule's own random source:
+  with a seeded configuration the same seed gives a rule the same sequence of values, and a rule's draws change no
+  other value, as in `rule(Person::age) { random.nextInt(18, 65) }`. Each rule draws from the configuration's child
+  stream `kotlin-dsl.rule.field.<field name>` or `kotlin-dsl.rule.type.<class name>`.
+
 ### Changed
+
+- **Breaking, before 1.0.0:** the lambda of `RdgBuilder.rule` and `ruleForType` has a `RuleScope` receiver:
+  `rule(property: KProperty1<T, V>, generator: RuleScope<V>.() -> V)`,
+  `rule(fieldName: String, generator: RuleScope<*>.() -> V)` and
+  `ruleForType(clazz: Class<V>, generator: RuleScope<V>.() -> V)`, with its reified form. A rule written as a lambda,
+  such as `rule(Person::name) { "Ada" }`, compiles as before; a function reference or a stored `() -> V` must become
+  a lambda, and code compiled against the earlier signatures must be compiled again. A rule's lambda can no longer
+  call the functions of the enclosing builder without naming it.
+- A rule for a property reference is typed by the property. `rule(Person::age) { "text" }`, `rule(Person::name) {
+  null }` for a property that is not nullable, and a list of the wrong element type compiled before and failed when
+  an object was generated, or put the wrong element into the collection; they no longer compile.
 
 - The modules build against random-data-generator-core at commit `0b86bdf1b4c6` (`1.0.0-dev.0b86bdf1b4c6`), and the
   examples against random-data-generator-java at `fc95dd11849c`, which pins the same core. The new core changes
@@ -53,5 +71,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Breaking, before 1.0.0:** the `ConfigScope` function `objectFieldStreamPolicy`, because core removed
   `ObjectFieldStreamPolicy`: every seeded object generation now derives each member's stream from the seed and the
   member's name, as `INDEPENDENT` did.
+
+### Fixed
+
+- A rule by name whose value is of another type than its field, such as `rule("age") { "text" }`, fails with "The
+  rule for 'age' of … gave a java.lang.String, but the property holds a java.lang.Integer" instead of an
+  `argument type mismatch` three causes deep.
+- A rule that gives a value class to a property that is filled after construction, such as
+  `rule(Account::id) { UserId("a-1") }` for `var id: UserId`, failed with "Could not set field"; the DSL now passes
+  the value that the value class wraps.
+- A rule for a `val` that a Kotlin class initializes in its body, such as `val total = qty * price`, was accepted
+  and never applied. It now fails when the generator is built, as a rule for a computed or delegated property does.
+- `exclude` of a constructor parameter that is required and not nullable fails when the generator is built, with an
+  `IllegalArgumentException` that names the parameter, instead of when the first object is generated.
+- `ruleForType<Int> { … }` followed by `ruleForType(Int::class.javaPrimitiveType!!) { … }` is a duplicate type rule,
+  as two rules for one form are; before, the second replaced the first.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-kotlin/commits/main

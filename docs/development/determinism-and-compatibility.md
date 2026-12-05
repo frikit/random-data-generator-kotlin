@@ -29,6 +29,11 @@ caller's `config { }` blocks go to that builder in the order they are made. `bui
 `objectOverride(type, generator)`, once more for the primitive or wrapper counterpart, and creates
 `ObjectGenerator(type, config)`. Without `seed(...)` the configuration is unseeded, and each run gives other values.
 
+A rule's lambda can draw from `RuleScope.random`. Each rule has one such source for each built generator, created
+on first use as `config.forChildStream(name).createRandom()`, where `name` is `kotlin-dsl.rule.field.<field name>`
+for a field rule and `kotlin-dsl.rule.type.<class name>` for a type rule. So a seed repeats the sequence of values
+that a rule draws, and a rule's draws change no other value. A rule that does not touch `random` creates no source.
+
 `KotlinPrimaryConstructorAdapter` decides, in `supports`, whether core builds a Kotlin class through its primary
 constructor or fills it field by field, and, in `construct`, which parameters are generated and which keep their
 defaults. For a seeded configuration core derives each member's stream from the seed and the member's name, so a
@@ -51,6 +56,8 @@ Everything above decides values. The usual causes:
   more than its core counterpart, changes the values of every user who did not ask for it.
 - **A different seed call.** Deriving a text seed by hand instead of passing it to `seed(String)`, or turning a
   numeric seed into a string, changes every value.
+- **A different rule stream.** Another child stream name for `RuleScope.random`, or a source that is created anew
+  for each object, changes the values of every rule that draws from it.
 - **A different sample seed.** Another label for `deriveChildSeed`, another parent for an unseeded configuration, or
   one more or one fewer draw from Kotest's `RandomSource` per sample changes every sample.
 - **A different construction.** A class that `supports` now claims or no longer claims, an optional parameter that
@@ -62,7 +69,8 @@ Everything above decides values. The usual causes:
 
 1. **Before you edit,** find the tests that compare with core or replay. `RdgDslTest` checks that `rdg<T>()` and
    `ObjectGenerator` with the same seed and `objectOverrideDefaultInitialization(true)` give the same object.
-   `IndependentStreamsDslTest` checks that a rule for one property leaves the other seeded properties as they were.
+   `IndependentStreamsDslTest` checks that a rule for one property leaves the other seeded properties as they were,
+   and `RuleRandomSourceTest` pins the values that a seed gives a rule's own random source.
    `KotlinSealedTypeTest` and `KotlinValueClassTest` check that a seed repeats the same objects, and
    `KotlinGenerationReportTest` that a report listener changes no value. `RdgArbReplayTest` checks the configured
    seed, the seed-`0` stream of an unseeded configuration, replay from the recipe and from a pinned Kotest seed;

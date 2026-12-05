@@ -10,9 +10,12 @@ import io.github.frikit.rdg.generator.GeneratorConfig
 import io.github.frikit.rdg.generator.`object`.ObjectGenerator
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
+import java.util.Random
+import kotlin.reflect.KParameter
 import kotlin.reflect.KProperty1
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
+import kotlin.reflect.jvm.jvmErasure
 
 /**
  * Entry point for the random-data-generator Kotlin DSL.
@@ -90,6 +93,9 @@ public fun rdgConfig(block: ConfigScope.() -> Unit): GeneratorConfig {
  * values also replace Kotlin/Java field initializers. A `rule(...)` replaces its property's
  * initializer, as field rules do in the Java API.
  *
+ * A rule's lambda runs with a [RuleScope] as its receiver, which gives it a random source of its own that
+ * follows the configuration's seed.
+ *
  * A builder comes from [rdg], [rdgList], or [rdgGenerator], which build it.
  */
 @RdgDslMarker
@@ -102,8 +108,8 @@ public class RdgBuilder<T : Any>
             GeneratorConfig
                 .builder()
                 .objectOverrideDefaultInitialization(true)
-        private val fieldOverrides = mutableMapOf<String, Generator<*>>()
-        private val typeOverrides = mutableMapOf<Class<*>, Generator<*>>()
+        private val fieldRules = linkedMapOf<String, Rule>()
+        private val typeRules = linkedMapOf<Class<*>, Rule>()
         private val exclusions = linkedSetOf<String>()
 
         /**
@@ -116,20 +122,28 @@ public class RdgBuilder<T : Any>
         /**
          * Registers a type-safe field-level override through a property reference.
          *
-         * The property reference survives renames and is checked by the Kotlin compiler, so the rule
-         * value type always matches the property type.
+         * The property reference survives renames, and the rule is typed by the property: the lambda must
+         * give the property's type, so `rule(Person::age) { "text" }` and, for a property that is not
+         * nullable, `rule(Person::name) { null }` do not compile. The lambda's receiver is a [RuleScope],
+         * whose [RuleScope.random] follows the configuration's seed.
          *
          * ```kotlin
          * rule(Person::firstName) { "Ada" }
+         * rule(Person::age) { random.nextInt(18, 65) }
          * ```
+         *
+         * A property that the class body initializes as a `val` is not a constructor parameter and cannot
+         * be set, so a rule for it fails when the generator is built, as a rule for a computed or delegated
+         * property does.
          *
          * @throws IllegalArgumentException when a rule for the same property is already registered
          */
         public fun <V> rule(
             property: KProperty1<T, V>,
-            generator: () -> V,
+            generator: RuleScope<V>.() -> V,
         ) {
-            registerFieldRule(property.name, Generator { generator() })
+            @Suppress("UNCHECKED_CAST")
+            registerFieldRule(property.name, generator as Rule)
         }
 
         /**
@@ -137,7 +151,8 @@ public class RdgBuilder<T : Any>
          *
          * Use this string form only for fields that cannot be referenced as a Kotlin property;
          * prefer the type-safe [rule] overload with a property reference. Unknown field names fail
-         * when the generator is built.
+         * when the generator is built. The compiler cannot check the value against the field, so a value
+         * of another type fails when an object is generated, with a message that names the field.
          *
          * ```kotlin
          * rule("firstName") { "Ada" }
@@ -147,53 +162,61 @@ public class RdgBuilder<T : Any>
          */
         public fun <V> rule(
             fieldName: String,
-            generator: () -> V,
+            generator: RuleScope<*>.() -> V,
         ) {
-            registerFieldRule(fieldName, Generator { generator() })
+            registerFieldRule(fieldName, generator)
         }
 
         private fun registerFieldRule(
             fieldName: String,
-            generator: Generator<*>,
+            rule: Rule,
         ) {
-            require(!fieldOverrides.containsKey(fieldName)) {
+            require(!fieldRules.containsKey(fieldName)) {
                 "Duplicate rule for field '$fieldName' of ${type.name}"
             }
-            fieldOverrides[fieldName] = generator
+            fieldRules[fieldName] = rule
         }
 
         /**
          * Registers a type-level override.
          *
          * When [clazz] is a primitive or wrapper type, the override is registered for both
-         * forms, so an override for `Int` matches both `int` and `Integer` fields.
+         * forms, so an override for `Int` matches both `int` and `Integer` fields, and a second rule for
+         * the other form is a duplicate.
          *
          * ```kotlin
          * ruleForType(String::class.java) { "fixed" }
          * ```
+         *
+         * @throws IllegalArgumentException when a rule for the same type is already registered
          */
         public fun <V> ruleForType(
             clazz: Class<V>,
-            generator: () -> V,
+            generator: RuleScope<V>.() -> V,
         ) {
-            require(!typeOverrides.containsKey(clazz)) {
+            val counterpart = primitiveWrapperCounterpart(clazz)
+            require(!typeRules.containsKey(clazz) && (counterpart == null || !typeRules.containsKey(counterpart))) {
                 "Duplicate type rule for ${clazz.name}"
             }
             @Suppress("UNCHECKED_CAST")
-            typeOverrides[clazz] = Generator { generator() } as Generator<*>
+            typeRules[clazz] = generator as Rule
         }
 
         /**
          * Registers a type-level override using reified type.
          *
          * Primitive/wrapper symmetry applies: `ruleForType<Int>` matches both `int` and
-         * `Integer` fields.
+         * `Integer` fields. A type is matched by its class, without its type arguments, so
+         * `ruleForType<List<String>>` gives the value of every `List`, whatever its elements; give such a
+         * property a [rule] of its own instead.
          *
          * ```kotlin
          * ruleForType<String> { "fixed" }
          * ```
+         *
+         * @throws IllegalArgumentException when a rule for the same type is already registered
          */
-        public inline fun <reified V> ruleForType(noinline generator: () -> V) {
+        public inline fun <reified V> ruleForType(noinline generator: RuleScope<V>.() -> V) {
             ruleForType(V::class.java, generator)
         }
 
@@ -210,7 +233,9 @@ public class RdgBuilder<T : Any>
          * The exclusion is scoped to the generated (root) type's field: a nested object's field with
          * the same name is still generated. A field inherited from a superclass is matched by that
          * superclass field wherever it appears in the object graph. Computed and delegated properties
-         * have no backing field to exclude and are rejected when the generator is built.
+         * have no backing field to exclude and are rejected when the generator is built. So is a
+         * constructor parameter that is required and not nullable, which has no value to fall back on: an
+         * excluded parameter with a default keeps it, and a nullable one is `null`.
          */
         public fun exclude(property: KProperty1<T, *>) {
             exclude(property.name)
@@ -229,16 +254,25 @@ public class RdgBuilder<T : Any>
         @PublishedApi
         internal fun build(): ObjectGenerator<T> {
             val targets = RuleTargets(type)
-            for ((fieldName, generator) in fieldOverrides) {
-                configBuilder.objectOverride(targets.ruleOwner(fieldName, "rule"), fieldName, generator)
+            val streams = RuleStreams()
+            for ((fieldName, rule) in fieldRules) {
+                val target = targets.ruleTarget(fieldName)
+                val scope = RuleScope<Any?> { streams.random("$FIELD_RULE_STREAM$fieldName") }
+                configBuilder.objectOverride(
+                    target.owner,
+                    fieldName,
+                    Generator { fieldValue(fieldName, target.valueType, scope.rule()) },
+                )
             }
             for (fieldName in exclusions) {
-                val excluded = targets.backingField(fieldName)
+                val excluded = targets.excludedField(fieldName)
                 configBuilder.objectExclude { candidate -> candidate == excluded }
             }
-            for ((clazz, generator) in typeOverrides) {
+            for ((clazz, rule) in typeRules) {
+                val scope = RuleScope<Any?> { streams.random("$TYPE_RULE_STREAM${clazz.name}") }
+
                 @Suppress("UNCHECKED_CAST")
-                val gen = generator as Generator<Any>
+                val gen = Generator { scope.rule() } as Generator<Any>
                 @Suppress("UNCHECKED_CAST")
                 configBuilder.objectOverride(clazz as Class<Any>, gen)
                 // Register for the primitive/wrapper counterpart so that
@@ -250,8 +284,58 @@ public class RdgBuilder<T : Any>
                 }
             }
 
-            return ObjectGenerator(type, configBuilder.build())
+            val config = configBuilder.build()
+            streams.config = config
+            return ObjectGenerator(type, config)
         }
+
+        /**
+         * The value a field rule gave, as its field holds it. The value must fit the field, which the
+         * compiler does not check for a rule by name. A field that is filled after construction holds the
+         * value that a value class wraps, so a value class is unwrapped until it fits.
+         */
+        private fun fieldValue(
+            fieldName: String,
+            valueType: Class<*>?,
+            value: Any?,
+        ): Any? {
+            if (valueType == null) {
+                return value
+            }
+            var fitted = value
+            while (fitted != null && !valueType.isInstance(fitted) &&
+                fitted.javaClass.isAnnotationPresent(JvmInline::class.java)
+            ) {
+                fitted = fitted.javaClass.getDeclaredMethod(VALUE_CLASS_UNBOX).invoke(fitted)
+            }
+            if (fitted != null && !valueType.isInstance(fitted)) {
+                throw IllegalStateException(
+                    "The rule for '$fieldName' of ${type.name} gave a ${fitted.javaClass.name}, " +
+                        "but the property holds a ${valueType.name}",
+                )
+            }
+            return fitted
+        }
+
+        /**
+         * Creates each rule's random source from the built configuration: the child stream of the rule's
+         * name, so that a seed repeats each rule's values and a rule draws nothing from another's stream.
+         */
+        private class RuleStreams {
+            /** Set once the configuration is built, which is before any rule runs. */
+            lateinit var config: GeneratorConfig
+
+            fun random(stream: String): Random = config.forChildStream(stream).createRandom()
+        }
+
+        /**
+         * Where a field rule applies: the [owner] type under which it is looked up, and the class that its
+         * value must be an instance of, or `null` where the construction adapter takes the value as it is.
+         */
+        private class RuleTarget(
+            val owner: Class<*>,
+            val valueType: Class<*>?,
+        )
 
         /**
          * Resolves rule and exclusion names against what object generation can actually target: Java
@@ -261,8 +345,13 @@ public class RdgBuilder<T : Any>
             private val type: Class<*>,
         ) {
             private val fields = LinkedHashMap<String, Field>()
-            private val constructorParameters = mutableSetOf<String>()
+            private val constructorParameters = LinkedHashMap<String, KParameter>()
             private val memberPropertiesWithoutField = mutableSetOf<String>()
+
+            /** Whether the construction adapter builds the type, and so resolves its constructor parameters. */
+            private val adapterBuilds by lazy {
+                runCatching { KotlinPrimaryConstructorAdapter().supports(type) }.getOrDefault(false)
+            }
 
             init {
                 var current: Class<*>? = type
@@ -276,7 +365,7 @@ public class RdgBuilder<T : Any>
                 // must not block validation of the Java field names collected above.
                 runCatching {
                     type.kotlin.primaryConstructor?.parameters?.forEach { parameter ->
-                        parameter.name?.let { constructorParameters += it }
+                        parameter.name?.let { name -> constructorParameters[name] = parameter }
                     }
                     type.kotlin.memberProperties
                         .map { property -> property.name }
@@ -286,32 +375,66 @@ public class RdgBuilder<T : Any>
             }
 
             /**
-             * Returns the owner type under which a field rule is looked up: the generated type for its
-             * own fields and constructor parameters, or the declaring superclass for inherited fields.
+             * Resolves a field rule: a constructor parameter or an own field is looked up under the
+             * generated type, and an inherited field under the superclass that declares it. A `val` of a
+             * Kotlin class that is not a constructor parameter is never set, so a rule for it would be
+             * ignored. The rule's value is checked against the class of the field it fills, or of the
+             * parameter where the construction adapter passes it to the constructor; the adapter itself
+             * takes a value class as itself or as the value it wraps.
              */
-            fun ruleOwner(
-                name: String,
-                kind: String,
-            ): Class<*> {
+            fun ruleTarget(name: String): RuleTarget {
+                val parameter = constructorParameters[name]
                 val field = fields[name]
-                return when {
-                    field != null && field.declaringClass == type -> type
-                    name in constructorParameters -> type
-                    field != null -> field.declaringClass
-                    else -> throw unresolved(name, kind)
+                if (parameter != null && (field == null || adapterBuilds)) {
+                    val parameterClass = parameter.type.jvmErasure
+                    return RuleTarget(type, if (parameterClass.isValue) null else parameterClass.javaObjectType)
                 }
+                if (field == null) {
+                    throw unresolved(name, "rule")
+                }
+                val initializedVal =
+                    parameter == null &&
+                        Modifier.isFinal(field.modifiers) &&
+                        field.declaringClass.isAnnotationPresent(Metadata::class.java)
+                require(!initializedVal) {
+                    "Property '$name' of ${type.name} is a val that its class initializes and not a " +
+                        "primary-constructor parameter, so a rule cannot apply to it"
+                }
+                return RuleTarget(
+                    if (parameter !=
+                        null
+                    ) {
+                        type
+                    } else {
+                        field.declaringClass
+                    },
+                    field.type.kotlin.javaObjectType,
+                )
             }
 
-            /** Returns the backing field an exclusion matches. */
-            fun backingField(name: String): Field =
-                fields[name] ?: if (name in constructorParameters) {
-                    throw IllegalArgumentException(
-                        "Cannot exclude constructor parameter '$name' of ${type.name}: it has no backing " +
-                            "field; declare it as a property or register a rule instead",
-                    )
-                } else {
-                    throw unresolved(name, "exclusion")
+            /**
+             * Returns the backing field an exclusion matches. A constructor parameter that is required and
+             * not nullable cannot be left out of a class that is built through its primary constructor.
+             */
+            fun excludedField(name: String): Field {
+                val parameter = constructorParameters[name]
+                val field =
+                    fields[name] ?: if (parameter != null) {
+                        throw IllegalArgumentException(
+                            "Cannot exclude constructor parameter '$name' of ${type.name}: it has no backing " +
+                                "field; declare it as a property or register a rule instead",
+                        )
+                    } else {
+                        throw unresolved(name, "exclusion")
+                    }
+                require(
+                    parameter == null || parameter.isOptional || parameter.type.isMarkedNullable || !adapterBuilds,
+                ) {
+                    "Cannot exclude '$name' of ${type.name}: its constructor parameter is required and not " +
+                        "nullable; give the parameter a default, make it nullable, or register a rule instead"
                 }
+                return field
+            }
 
             private fun unresolved(
                 name: String,
@@ -325,12 +448,19 @@ public class RdgBuilder<T : Any>
                 } else {
                     IllegalArgumentException(
                         "Unknown field $kind [$name] for ${type.name}; known fields: " +
-                            (fields.keys + constructorParameters).toSortedSet(),
+                            (fields.keys + constructorParameters.keys).toSortedSet(),
                     )
                 }
         }
 
         private companion object {
+            /** The child streams of the rules' random sources; a change renames every rule's seeded values. */
+            private const val FIELD_RULE_STREAM = "kotlin-dsl.rule.field."
+            private const val TYPE_RULE_STREAM = "kotlin-dsl.rule.type."
+
+            /** The method that Kotlin compiles into a value class to give the value it wraps. */
+            private const val VALUE_CLASS_UNBOX = "unbox-impl"
+
             @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
             private val WRAPPER_TO_PRIMITIVE =
                 mapOf<Class<*>, Class<*>>(
@@ -427,6 +557,36 @@ public class ConfigScope internal constructor(
         builder.seed(seedText)
     }
 }
+
+/**
+ * Receiver of a rule's lambda: what a rule can use to make its value.
+ *
+ * A scope comes from [RdgBuilder.rule] or [RdgBuilder.ruleForType], which create one for each rule.
+ *
+ * @param V the type of value the rule gives. It types the lambda of a rule for a property reference by the
+ * property, so that the compiler rejects a lambda that gives another type.
+ */
+@RdgDslMarker
+public class RuleScope<V> internal constructor(
+    source: () -> Random,
+) {
+    /**
+     * The rule's own random source, for a value that varies from object to object.
+     *
+     * With a seeded configuration it is seeded from the configuration's seed and the rule's property or
+     * type, so the same seed gives the rule the same sequence of values, and a rule draws nothing from the
+     * stream of another rule or of a generated property. Without a seed it is unseeded. It is the
+     * configuration's own source where the configuration holds a caller-owned `Random`.
+     *
+     * ```kotlin
+     * rule(Person::age) { random.nextInt(18, 65) }
+     * ```
+     */
+    public val random: Random by lazy(source)
+}
+
+/** A rule's lambda as the builder keeps it, whatever value type it was registered with. */
+private typealias Rule = RuleScope<Any?>.() -> Any?
 
 /**
  * DSL marker to prevent scope leaking.

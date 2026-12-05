@@ -59,6 +59,7 @@ each failure against core's changelog:
 | Annotations through the adapter | `KotlinCoreAnnotationTest` | You touch where the adapter reads a parameter's annotations. |
 | Nullness of core's API from Kotlin | `NullableCompositionKotlinTest` | You rely on a core API that passes `null` through; the class compiles only while core's JSpecify annotations allow it. |
 | Rule targets | `DslRuleScopeTest` | You touch how a rule or exclusion name is resolved. |
+| Rule values | `RuleTypingTest`, `RuleRandomSourceTest` | You touch a rule's signature, the check of its value, or `RuleScope`. |
 | Java types from Kotlin types | `KotlinJavaTypesTest` | You touch `KotlinJavaTypes`. |
 | Generation report | `KotlinGenerationReportTest` | You touch what the report sees from the DSL. |
 | Replay | `RdgArbReplayTest`, `ClockSnapshotArbTest` | You touch how a sample is seeded, the recipe, or `checkAllWithRecipe`. |
