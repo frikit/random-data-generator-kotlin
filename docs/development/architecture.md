@@ -186,7 +186,9 @@ are part of its API.
   sample and for the recipe.
 - **A generator that throws while a sample is drawn** passes through Kotest without a seed report. So
   `checkAllWithRecipe` samples through a wrapper of the `Arb` that keeps the seed of the `RandomSource` Kotest gave
-  it, and rethrows such an exception as an `AssertionError` that names the exception, that seed and the recipe. It
+  it and what the `Arb` threw, and rethrows such an exception as an `AssertionError` that names the exception,
+  that seed and the recipe. An `AssertionError` from the `Arb` is told from Kotest's report of a failed property
+  by being the object that the `Arb` threw. It
   does not set a seed of its own, which Kotest's `failOnSeed` and its file of failed seeds would see. A
   cancellation is rethrown as it is. Where the configuration has no recipe, the failure says why in the recipe's
   place.

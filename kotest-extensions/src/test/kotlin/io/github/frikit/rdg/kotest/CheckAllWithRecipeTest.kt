@@ -136,6 +136,24 @@ class CheckAllWithRecipeTest :
                 failure.message shouldContain "format=rdg-recipe"
             }
 
+            it("is reported with the Kotest seed when what it throws is an assertion error") {
+                val arb = rdgArb<Int>(config) { _ -> Generator { throw AssertionError("drawing broke") } }
+
+                val fromArb =
+                    shouldThrow<AssertionError> { checkAllWithRecipe(config, arb, PropTestConfig(seed = 77L)) { } }
+                val fromFactory =
+                    shouldThrow<AssertionError> {
+                        checkAllWithRecipe(config, { _ -> arb }, PropTestConfig(seed = 77L)) { }
+                    }
+
+                listOf(fromArb, fromFactory).forEach { failure ->
+                    failure.message shouldContain "java.lang.AssertionError: drawing broke"
+                    failure.message shouldContain "Repeat this test by using seed 77"
+                    failure.message shouldContain "format=rdg-recipe"
+                    failure.cause?.message shouldBe "drawing broke"
+                }
+            }
+
             it("leaves a cancellation as it is") {
                 val cancellation = CancellationException("stopped")
                 val arb = rdgArb<Int>(config) { _ -> Generator { throw cancellation } }

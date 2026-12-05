@@ -324,8 +324,9 @@ public suspend fun <A> checkAllWithRecipe(
 
 /**
  * Runs Kotest's `checkAll` and rethrows what stops it with [recipe] below it. Kotest reports a failed property
- * with its seed; an exception from the `Arb` passes through Kotest unreported, so the seed is taken from the
- * random source that the `Arb` was given.
+ * with its seed. What the `Arb` throws while a sample is drawn, an assertion error included, passes through
+ * Kotest unreported, so it is told from a failed property by being the object that the `Arb` threw, and the seed
+ * is taken from the random source that the `Arb` was given.
  */
 private suspend fun <A> checkAllReporting(
     arb: Arb<A>,
@@ -339,10 +340,13 @@ private suspend fun <A> checkAllReporting(
     } catch (cancellation: CancellationException) {
         throw cancellation
     } catch (failure: AssertionError) {
-        throw AssertionError((failure.message ?: "Property failed") + "\n\n" + recipe(), failure)
+        throw if (failure === sampled.thrown) {
+            sampled.stoppedBy(failure, recipe())
+        } else {
+            AssertionError((failure.message ?: "Property failed") + "\n\n" + recipe(), failure)
+        }
     } catch (failure: Exception) {
-        val seed = sampled.seed?.let { seed -> "\nRepeat this test by using seed $seed" }.orEmpty()
-        throw AssertionError("Property test stopped by $failure$seed\n\n${recipe()}", failure)
+        throw sampled.stoppedBy(failure, recipe())
     }
 }
 
@@ -354,24 +358,46 @@ private fun GeneratorConfig.recipeOrReason(): String =
         "none: ${unavailable.message}"
     }
 
-/** [arb] itself, which also keeps the seed of the random source that Kotest samples it with. */
+/**
+ * [arb] itself, which also keeps the seed of the random source that Kotest samples it with and what [arb] threw
+ * while a sample was drawn.
+ */
 private class SeedRecordingArb<A>(
     private val arb: Arb<A>,
 ) : Arb<A>() {
-    var seed: Long? = null
+    private var seed: Long? = null
+
+    /** What [arb] threw last while Kotest drew a sample or an edge case, or `null`. */
+    var thrown: Throwable? = null
         private set
 
     override val classifier: Classifier<out A>?
         get() = arb.classifier
 
-    override fun edgecase(rs: RandomSource): Sample<A>? {
-        seed = rs.seed
-        return arb.edgecase(rs)
+    override fun edgecase(rs: RandomSource): Sample<A>? = recording(rs) { arb.edgecase(rs) }
+
+    override fun sample(rs: RandomSource): Sample<A> = recording(rs) { arb.sample(rs) }
+
+    /** The report of a [failure] that stopped the property test, with the seed that repeats it and [recipe]. */
+    fun stoppedBy(
+        failure: Throwable,
+        recipe: String,
+    ): AssertionError {
+        val repeat = seed?.let { seed -> "\nRepeat this test by using seed $seed" }.orEmpty()
+        return AssertionError("Property test stopped by $failure$repeat\n\n$recipe", failure)
     }
 
-    override fun sample(rs: RandomSource): Sample<A> {
+    private inline fun <R> recording(
+        rs: RandomSource,
+        draw: () -> R,
+    ): R {
         seed = rs.seed
-        return arb.sample(rs)
+        try {
+            return draw()
+        } catch (failure: Throwable) {
+            thrown = failure
+            throw failure
+        }
     }
 }
 
