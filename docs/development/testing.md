@@ -51,6 +51,7 @@ each failure against core's changelog:
 
 | Pattern | Example | Use it when |
 | --- | --- | --- |
+| Pinned literal values | `SeededValuesPinTest`, `SeededSamplesPinTest` | You touch how a seed, a sample seed or a construction is decided: the values a seed gives must stay as they are. |
 | Equivalence with core | `RdgDslTest` | You touch `RdgBuilder` or `ConfigScope`: the DSL must give what core gives for the same configuration. |
 | One rule, other values unchanged | `IndependentStreamsDslTest` | You touch how rules or exclusions reach core. |
 | Construction contract | `KotlinConstructorContractTest`, `KotlinImmutableObjectGenerationTest`, `DataClassExclusionTest` | You touch which parameters the adapter generates, keeps at their default or leaves `null`. |

@@ -67,11 +67,15 @@ Everything above decides values. The usual causes:
    `KotlinGenerationReportTest` that a report listener changes no value. `RdgArbReplayTest` checks the configured
    seed, the seed-`0` stream of an unseeded configuration, replay from the recipe and from a pinned Kotest seed;
    `RdgShrinkingArbTest` replays each range `Arb` from the same Kotest seed, serially and in parallel.
-2. **These tests compare runs; none pins literal values.** If you touch how a seed or a construction is decided, add
-   a pin test first, on the unchanged code: record a few values for two or three seeds and assert them exactly. See
-   it pass before you make the change; it then shows that the values held.
+2. **Those tests compare runs. Two pin literal values:** `SeededValuesPinTest` pins one object of each construction
+   path of `rdg<T>()` (a data class, a value class, a sealed type and a class filled field by field), and
+   `SeededSamplesPinTest` pins samples of every `Arb` for a fixed Kotest seed. If you touch how a seed or a
+   construction is decided for a case they do not cover, add a pin first, on the unchanged code: record a few values
+   for two or three seeds and assert them exactly. See it pass before you make the change; it then shows that the
+   values held.
 3. A pinned value that changes is a finding, not a test to update. Never edit an expected value to make a test pass
-   unless the change is approved, as below.
+   unless the change is approved, as below. After a move of the pinned core, a pinned value that moved is core's
+   change; update it when core's changelog lists the change.
 
 ## How to make an intended change
 
