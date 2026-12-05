@@ -11,7 +11,9 @@ how changes break it by accident, and what to do when a change is meant to alter
 
 - **Seeded output.** With the same core, the same seed, `ConfigScope` settings and rules give `rdg<T>()`,
   `rdgList` and `rdgGenerator` the same values, and the same Kotest seed and configuration give every `Arb` of
-  kotest-extensions the same samples. A minor or patch release of these modules keeps that, so a seeded test changes
+  kotest-extensions the same samples. The clock is one of those settings: a value that is relative to the present
+  repeats on another day or in another time zone only with a fixed clock, which `ConfigScope.clock` sets;
+  `ClockAndBaseConfigTest` pins such values. A minor or patch release of these modules keeps that, so a seeded test changes
   values only when it moves to a core release that changes them. Core's own promise is in its
   [determinism guide](https://github.com/frikit/random-data-generator-core/blob/main/docs/development/determinism-and-compatibility.md).
 - **Replay.** The recipe that `rdgKotestRecipe` returns and `checkAllWithRecipe` prints is core's recipe format; with
@@ -24,7 +26,9 @@ how changes break it by accident, and what to do when a change is meant to alter
 ## How the DSL builds its configuration
 
 `RdgBuilder` starts from `GeneratorConfig.builder().objectOverrideDefaultInitialization(true)`. The calls in the
-caller's `config { }` blocks go to that builder in the order they are made. `build()` then adds each field rule with
+caller's `config { }` blocks go to that builder in the order they are made. `config(base)` replaces the builder
+with `base.toBuilder().objectOverrideDefaultInitialization(true)`, so the settings made before it are gone and
+those of its block and of later `config { }` blocks follow the base's. `build()` then adds each field rule with
 `objectOverride(owner, name, generator)`, each exclusion with `objectExclude`, and each type rule with
 `objectOverride(type, generator)`, once more for the primitive or wrapper counterpart, and creates
 `ObjectGenerator(type, config)`. Without `seed(...)` the configuration is unseeded, and each run gives other values.

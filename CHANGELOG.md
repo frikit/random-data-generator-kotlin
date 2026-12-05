@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `ConfigScope.clock(clock)` sets the configuration's clock. A seeded `rdg<T>()` gave a property named `birthDate`,
+  `createdAt` or `updatedAt`, or one under `@Past` or `@Future`, other values on another day and in another default
+  time zone, and the DSL had no way to prevent it. With a seed and a fixed clock the values no longer depend on the
+  day or the zone. The default is unchanged: the system clock in the default time zone.
+- `RdgBuilder.config(base) { … }` starts from a `GeneratorConfig` built elsewhere, for example by `rdgConfig`, by
+  the Spring Boot starter or by `rdgArb` for a sample, and keeps every setting of it, those without a `ConfigScope`
+  function included; the DSL still turns `objectOverrideDefaultInitialization` on. `rdgConfig(base) { … }` builds a
+  configuration that starts from `base`.
 - `RuleScope`, the receiver of every rule's lambda in the Kotlin DSL. Its `random` is the rule's own random source:
   with a seeded configuration the same seed gives a rule the same sequence of values, and a rule's draws change no
   other value, as in `rule(Person::age) { random.nextInt(18, 65) }`. Each rule draws from the configuration's child

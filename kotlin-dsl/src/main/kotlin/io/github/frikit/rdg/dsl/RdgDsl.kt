@@ -86,6 +86,25 @@ public fun rdgConfig(block: ConfigScope.() -> Unit): GeneratorConfig {
 }
 
 /**
+ * Builds a [GeneratorConfig] that starts from [base] and applies [block] to it.
+ *
+ * Every setting of [base] is kept, those that [ConfigScope] has no function for included, unless [block] sets it
+ * again; [base] itself is not changed.
+ *
+ * ```kotlin
+ * val fixed = rdgConfig(base) { clock(Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC)) }
+ * ```
+ */
+public fun rdgConfig(
+    base: GeneratorConfig,
+    block: ConfigScope.() -> Unit,
+): GeneratorConfig {
+    val builder = base.toBuilder()
+    ConfigScope(builder).block()
+    return builder.build()
+}
+
+/**
  * Builder for configuring random-data-generator object generation via DSL.
  *
  * Defaults match the Java `ObjectGenerator` with one intentional, documented difference:
@@ -116,6 +135,27 @@ public class RdgBuilder<T : Any>
          * Configures the underlying [GeneratorConfig].
          */
         public fun config(block: ConfigScope.() -> Unit) {
+            ConfigScope(configBuilder).block()
+        }
+
+        /**
+         * Starts from the configuration [base], built elsewhere, and applies [block] to it.
+         *
+         * Every setting of [base] is kept, those that [ConfigScope] has no function for included, such as a
+         * null probability, subtype mappings or safety policies. The DSL still turns on
+         * `objectOverrideDefaultInitialization`, as it does without a base. The base replaces what
+         * [config] and [maxDepth] set before this call, so call it first; rules and exclusions are kept.
+         *
+         * ```kotlin
+         * val shared = rdgConfig { seed(42L) }
+         * val person = rdg<Person> { config(shared) }
+         * ```
+         */
+        public fun config(
+            base: GeneratorConfig,
+            block: ConfigScope.() -> Unit = {},
+        ) {
+            configBuilder = base.toBuilder().objectOverrideDefaultInitialization(true)
             ConfigScope(configBuilder).block()
         }
 
@@ -490,8 +530,32 @@ public class RdgBuilder<T : Any>
 public class ConfigScope internal constructor(
     private val builder: GeneratorConfig.Builder,
 ) {
+    /**
+     * Seeds generation, so that the same seed, settings and rules give the same values.
+     *
+     * A value that is relative to the present, such as a property named `birthDate`, `createdAt` or
+     * `updatedAt` or one under `@Past` or `@Future`, also follows the configuration's clock, which is the
+     * system clock in the default time zone unless [clock] sets another. Fix the clock to make such values
+     * repeat on another day or in another time zone.
+     */
     public fun seed(seed: Long) {
         builder.seed(seed)
+    }
+
+    /**
+     * Sets the clock that gives generation the present moment and its time zone.
+     *
+     * With a seed and a fixed clock, generated values do not depend on the day or on the default time zone:
+     *
+     * ```kotlin
+     * config {
+     *     seed(42L)
+     *     clock(Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC))
+     * }
+     * ```
+     */
+    public fun clock(clock: java.time.Clock) {
+        builder.clock(clock)
     }
 
     public fun locale(locale: java.util.Locale) {
@@ -552,7 +616,10 @@ public class ConfigScope internal constructor(
         builder.generationReportParentsFirst(parentsFirst)
     }
 
-    /** Sets a textual seed using the same derivation contract as `GeneratorConfig`. */
+    /**
+     * Sets a textual seed using the same derivation contract as `GeneratorConfig`. Values that are relative
+     * to the present follow the clock, as the numeric [seed] describes.
+     */
     public fun seed(seedText: String) {
         builder.seed(seedText)
     }

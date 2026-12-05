@@ -97,7 +97,19 @@ Without `seed(...)` every run gives other values. A rule for a property referenc
 `rule(User::age) { "text" }` does not compile, and a rule's lambda can draw from `random`, its own source that
 follows the seed: `rule(User::age) { random.nextInt(18, 65) }`. `ruleForType<T> { }` gives every value of a type,
 `exclude` leaves a property out, and `rdgGenerator<T> { }` returns a reusable generator. `rdgConfig { }` builds a
-`GeneratorConfig` with the same settings.
+`GeneratorConfig` with the same settings, and `config(base)` starts from a `GeneratorConfig` built elsewhere.
+
+A value that is relative to the present, such as a `birthDate` or a `createdAt`, follows the clock as well as the
+seed. Fix the clock to get the same values on any day and in any time zone:
+
+```kotlin
+val user = rdg<User> {
+    config {
+        seed(42L)
+        clock(Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC))
+    }
+}
+```
 
 With the module on the classpath, core's object generation builds a Kotlin class through its primary constructor,
 keeps parameter defaults, boxes `@JvmInline` value classes through their constructor, so their `init` block runs, and

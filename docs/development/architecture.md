@@ -79,12 +79,14 @@ Until core is on Maven Central, the core jar comes from Maven local: `scripts/in
   rule by name takes `RuleScope<*>.() -> V`; `build()` wraps it in a check that its value is an instance of the
   field's or parameter's class.
 - **`ConfigScope`**, the receiver of `config { }` and of `rdgConfig { }`. Each of its functions calls the
-  `GeneratorConfig.Builder` method of the same meaning: `seed(Long)`, `seed(String)`, `locale`, `stringLength`,
-  `collectionSize`, `objectMaxDepth`, `objectUniqueFields`, `constructionPolicy`, `generationReportListener` and
-  `generationReportParentsFirst`. A new core setting reaches DSL users only when `ConfigScope` gains a function for
-  it.
+  `GeneratorConfig.Builder` method of the same meaning: `seed(Long)`, `seed(String)`, `clock`, `locale`,
+  `stringLength`, `collectionSize`, `objectMaxDepth`, `objectUniqueFields`, `constructionPolicy`,
+  `generationReportListener` and `generationReportParentsFirst`. A core setting without a function reaches the DSL
+  through a base configuration: `RdgBuilder.config(base)` replaces the builder with `base.toBuilder()`, turns
+  `objectOverrideDefaultInitialization` on again, and applies its block.
 - **`rdgConfig { }`**, which builds a standalone `GeneratorConfig` from `GeneratorConfig.builder()` and a
-  `ConfigScope`, without the DSL's `objectOverrideDefaultInitialization`.
+  `ConfigScope`, without the DSL's `objectOverrideDefaultInitialization`; `rdgConfig(base) { }` starts from
+  `base.toBuilder()` instead.
 
 `KotlinPrimaryConstructorAdapter.kt` holds the `ObjectConstructionAdapter` that core finds through `ServiceLoader`,
 registered in
@@ -145,6 +147,9 @@ random source or a custom registry, fails with an `IllegalArgumentException`.
 ## Things that surprise newcomers
 
 - `rdg<T>()` without `config { seed(...) }` is unseeded: every run gives other values.
+- A seed alone does not fix a value that is relative to the present, such as a property named `birthDate` or one
+  under `@Past`: it follows the configuration's clock, which is the system clock in the default time zone unless
+  `config { clock(...) }` sets one.
 - The DSL sets `objectOverrideDefaultInitialization(true)`, so `rdg<T>()` and `ObjectGenerator(T::class.java, config)`
   with the same seed agree only when the configuration sets it too; `RdgDslTest` compares them that way.
 - An optional constructor parameter keeps its default unless a rule names it, while in the DSL a property that the
