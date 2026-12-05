@@ -445,9 +445,12 @@ public class RdgBuilder<T : Any>
             private val constructorParameters = LinkedHashMap<String, KParameter>()
             private val memberPropertiesWithoutField = mutableSetOf<String>()
 
-            /** Whether the construction adapter builds the type, and so resolves its constructor parameters. */
+            /**
+             * Whether the construction adapter builds the type, and so resolves its constructor parameters. Core
+             * builds a JVM record itself, from its components, before it asks an adapter.
+             */
             private val adapterBuilds by lazy {
-                runCatching { KotlinPrimaryConstructorAdapter().supports(type) }.getOrDefault(false)
+                !type.isRecord && runCatching { KotlinPrimaryConstructorAdapter().supports(type) }.getOrDefault(false)
             }
 
             init {

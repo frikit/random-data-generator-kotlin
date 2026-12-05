@@ -110,7 +110,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A rule for a `val` that a Kotlin class initializes in its body, such as `val total = qty * price`, was accepted
   and never applied. It now fails when the generator is built, as a rule for a computed or delegated property does.
 - `exclude` of a constructor parameter that is required and not nullable fails when the generator is built, with an
-  `IllegalArgumentException` that names the parameter, instead of when the first object is generated.
+  `IllegalArgumentException` that names the parameter, instead of when the first object is generated. This holds
+  for a class that the construction adapter builds. Core builds a `@JvmRecord` class itself, so excluding a
+  component of one behaves as before: a primitive component gets its default, such as `0`.
 - `ruleForType<Int> { … }` followed by `ruleForType(Int::class.javaPrimitiveType!!) { … }` is a duplicate type rule,
   as two rules for one form are; before, the second replaced the first.
 - A class with only `var` properties and a default on some of its constructor parameters, such as

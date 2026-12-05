@@ -59,6 +59,33 @@ class DataClassExclusionTest {
     }
 
     @Test
+    fun excludedComponentOfAJvmRecordIsLeftToCoreWhichBuildsARecordItself() {
+        val row = rdg<ExcludedRecordRow> { exclude(ExcludedRecordRow::count) }
+
+        assertEquals(0, row.count, "core gives an excluded primitive component its default")
+    }
+
+    @Test
+    fun excludedReferenceComponentOfAJvmRecordStillFailsWhenAnObjectIsGenerated() {
+        val failure =
+            assertThrows(ObjectGenerationException::class.java) {
+                rdg<ExcludedRecordName> { exclude(ExcludedRecordName::name) }
+            }
+
+        assertTrue(
+            generateSequence<Throwable>(failure) { it.cause }.any { it.message.orEmpty().contains("parameter name") },
+            "the record's constructor rejects the null that core passes: $failure",
+        )
+    }
+
+    @Test
+    fun ruleForAValueClassComponentOfAJvmRecordMayGiveTheValueClass() {
+        val row = rdg<ExcludedRecordCode> { rule(ExcludedRecordCode::code) { RecordCode("abc") } }
+
+        assertEquals(RecordCode("abc"), row.code)
+    }
+
+    @Test
     fun excludedRequiredNonNullConstructorPropertyOfANestedTypeFailsWhenAnObjectIsGenerated() {
         val failure =
             assertThrows(ObjectGenerationException::class.java) {
@@ -85,4 +112,24 @@ data class ExcludedDataCustomer(
 
 data class ExcludedDataCompany(
     val name: String,
+)
+
+@JvmRecord
+data class ExcludedRecordRow(
+    val count: Int,
+)
+
+@JvmRecord
+data class ExcludedRecordName(
+    val name: String,
+)
+
+@JvmInline
+value class RecordCode(
+    val text: String,
+)
+
+@JvmRecord
+data class ExcludedRecordCode(
+    val code: RecordCode,
 )

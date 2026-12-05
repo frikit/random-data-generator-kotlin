@@ -76,8 +76,9 @@ Until core is on Maven Central, the core jar comes from Maven local: `scripts/in
   each name against the generated type's fields, its superclasses' fields and its primary-constructor parameters,
   and fails for an unknown name, a computed or delegated property, a rule for a `val` that a Kotlin class
   initializes in its body, or the exclusion of a constructor parameter that has no backing field or that is
-  required and not nullable. An exclusion applies to the root type's field only, not to a nested field of the same
-  name.
+  required and not nullable. That last check is for a class that the construction adapter builds; core builds a
+  JVM record itself and gives an excluded primitive component its default. An exclusion applies to the root
+  type's field only, not to a nested field of the same name.
 - **`RuleScope<V>`**, marked `@RdgDslMarker`, the receiver of every rule's lambda. Its `random` is the rule's own
   random source, which `build()` creates on first use from the built configuration's child stream
   `kotlin-dsl.rule.field.<name>` or `kotlin-dsl.rule.type.<class name>`. The type parameter has no member: a rule
