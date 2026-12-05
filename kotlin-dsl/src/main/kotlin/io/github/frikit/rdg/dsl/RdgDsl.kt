@@ -19,6 +19,7 @@ import kotlin.reflect.KType
 import kotlin.reflect.full.declaredMemberProperties
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
+import kotlin.reflect.jvm.javaConstructor
 import kotlin.reflect.jvm.javaField
 import kotlin.reflect.jvm.jvmErasure
 import kotlin.reflect.typeOf
@@ -502,8 +503,8 @@ public class RdgBuilder<T : Any>
                 val parameter = constructorParameters[name]
                 val field = fields[name]
                 if (parameter != null && (field == null || adapterBuilds)) {
-                    val parameterClass = parameter.type.jvmErasure
-                    return RuleTarget(type, if (parameterClass.isValue) null else parameterClass.javaObjectType)
+                    val valueClass = parameter.type.jvmErasure.isValue
+                    return RuleTarget(type, if (valueClass) null else jvmClass(parameter).kotlin.javaObjectType)
                 }
                 if (field == null) {
                     throw unresolved(name, "rule")
@@ -528,6 +529,18 @@ public class RdgBuilder<T : Any>
                     nullable = !holdsNoNull(field),
                 )
             }
+
+            /**
+             * The class that the JVM constructor takes for [parameter]. It is not always the class of the
+             * Kotlin type: `Array<in String>` is an `Object[]` there. A constructor without a JVM form of its
+             * own, as a value class's is, gives the class of the Kotlin type.
+             */
+            private fun jvmClass(parameter: KParameter): Class<*> =
+                type.kotlin.primaryConstructor
+                    ?.javaConstructor
+                    ?.parameterTypes
+                    ?.getOrNull(parameter.index)
+                    ?: parameter.type.jvmErasure.java
 
             /**
              * Whether [field] backs a Kotlin property whose type says that it holds no `null`. A Java field

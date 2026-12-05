@@ -348,8 +348,10 @@ class KotlinConstructionShapesTest :
 
             it("takes what a rule gives a parameter whose type argument is projected in") {
                 val items = mutableListOf<Any?>(null, 3)
+                val array = arrayOf<Any?>(null, 3)
 
                 rdg<SinkHolder> { rule(SinkHolder::items) { items } }.items shouldBeSameInstanceAs items
+                rdg<ArraySinkHolder> { rule(ArraySinkHolder::items) { array } }.items shouldBeSameInstanceAs array
             }
 
             it("does not check the elements of a type argument that is projected in, which may hold null") {
@@ -571,6 +573,10 @@ data class UnreadNestedHolder(
 
 class SinkHolder(
     val items: MutableList<in String>,
+)
+
+class ArraySinkHolder(
+    val items: Array<in String>,
 )
 
 class ElementSinkHolder(
