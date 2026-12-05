@@ -548,15 +548,15 @@ public class RdgBuilder<T : Any>
 
             /**
              * The class that the JVM constructor takes for [parameter]. It is not always the class of the
-             * Kotlin type: `Array<in String>` is an `Object[]` there. A constructor without a JVM form of its
-             * own, as a value class's is, gives the class of the Kotlin type.
+             * Kotlin type: `Array<in String>` is an `Object[]` there. A value class's primary constructor has
+             * no JVM form of its own; the one constructor that the class compiles to, which boxes, takes the
+             * same parameter.
              */
-            private fun jvmClass(parameter: KParameter): Class<*> =
-                type.kotlin.primaryConstructor
-                    ?.javaConstructor
-                    ?.parameterTypes
-                    ?.getOrNull(parameter.index)
-                    ?: parameter.type.jvmErasure.java
+            private fun jvmClass(parameter: KParameter): Class<*> {
+                val constructor =
+                    type.kotlin.primaryConstructor?.javaConstructor ?: type.declaredConstructors.first()
+                return constructor.parameterTypes.getOrNull(parameter.index) ?: parameter.type.jvmErasure.java
+            }
 
             /**
              * Whether [field] backs a Kotlin property whose type says that it holds no `null`. A Java field

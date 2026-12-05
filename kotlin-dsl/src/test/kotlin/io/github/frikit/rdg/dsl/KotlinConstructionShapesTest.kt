@@ -411,6 +411,7 @@ class KotlinConstructionShapesTest :
 
                 rdg<SinkHolder> { rule(SinkHolder::items) { items } }.items shouldBeSameInstanceAs items
                 rdg<ArraySinkHolder> { rule(ArraySinkHolder::items) { array } }.items shouldBeSameInstanceAs array
+                rdg<ArraySinkCode> { rule(ArraySinkCode::items) { array } }.items shouldBeSameInstanceAs array
             }
 
             it("does not check the elements of a type argument that is projected in, which may hold null") {
@@ -664,6 +665,11 @@ class SinkHolder(
 )
 
 class ArraySinkHolder(
+    val items: Array<in String>,
+)
+
+@JvmInline
+value class ArraySinkCode(
     val items: Array<in String>,
 )
 
