@@ -16,6 +16,7 @@ import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.property.PropTestConfig
+import io.kotest.property.checkAll
 import java.util.Random
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -67,6 +68,38 @@ class CheckAllWithRecipeTest :
 
                 first.size shouldBe 5
                 values() shouldBe first
+            }
+
+            it("sees the values that Kotest's checkAll gives the same Arb and seed, edge cases included") {
+                val arb = rdgIntArb(-1000, 1000)
+                val wide = PropTestConfig(seed = 7L, iterations = 200)
+                val fromKotest = mutableListOf<Int>()
+                val fromHelper = mutableListOf<Int>()
+
+                checkAll(wide, arb) { value -> fromKotest += value }
+                checkAllWithRecipe(config, arb, wide) { value -> fromHelper += value }
+
+                fromHelper shouldBe fromKotest
+                fromKotest.intersect(setOf(-1000, 999, -1, 0, 1)).isNotEmpty() shouldBe true
+            }
+
+            it("shrinks a failing value as Kotest's checkAll does") {
+                val arb = rdgIntArb(0, 1000)
+                val seeded = PropTestConfig(seed = 4242L)
+                val fromKotest =
+                    shouldThrow<AssertionError> {
+                        checkAll(seeded, arb) { value ->
+                            (value < 500) shouldBe
+                                true
+                        }
+                    }
+                val fromHelper =
+                    shouldThrow<AssertionError> {
+                        checkAllWithRecipe(config, arb, seeded) { value -> (value < 500) shouldBe true }
+                    }
+
+                fromHelper.message shouldContain "Arg 0: 500 (shrunk from"
+                fromHelper.message shouldContain (fromKotest.message ?: "no message")
             }
 
             it("still takes a lambda of the value alone") {
