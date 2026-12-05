@@ -10,7 +10,7 @@ import io.kotest.matchers.shouldBe
 
 /**
  * Pins the literal values that a seed gives, one class per construction path. A value that moves here is a
- * change of seeded output: with the pinned core unchanged it is a finding, and after a move of the pinned core
+ * change of seeded output: with the pinned core unchanged it is a defect, and after a move of the pinned core
  * it is core's change, which core's changelog lists.
  */
 class SeededValuesPinTest :

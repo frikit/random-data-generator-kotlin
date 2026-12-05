@@ -14,7 +14,7 @@ import io.kotest.property.RandomSource
 
 /**
  * Pins the literal samples that a Kotest seed gives each `Arb`. A sample that moves here is a change of seeded
- * output: with the pinned core unchanged it is a finding, and after a move of the pinned core it is core's
+ * output: with the pinned core unchanged it is a defect, and after a move of the pinned core it is core's
  * change, which core's changelog lists.
  */
 class SeededSamplesPinTest :
