@@ -12,11 +12,14 @@ import io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationExcepti
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
 import java.util.Random
+import kotlin.reflect.KClass
 import kotlin.reflect.KParameter
 import kotlin.reflect.KProperty1
 import kotlin.reflect.KType
+import kotlin.reflect.full.declaredMemberProperties
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
+import kotlin.reflect.jvm.javaField
 import kotlin.reflect.jvm.jvmErasure
 import kotlin.reflect.typeOf
 
@@ -216,7 +219,8 @@ public class RdgBuilder<T : Any>
          * Use this string form only for fields that cannot be referenced as a Kotlin property;
          * prefer the type-safe [rule] overload with a property reference. Unknown field names fail
          * when the generator is built. The compiler cannot check the value against the field, so a value
-         * of another type fails when an object is generated, with a message that names the field.
+         * of another type, or `null` for a Kotlin property that is not nullable, fails when an object is
+         * generated, with a message that names the field.
          *
          * ```kotlin
          * rule("firstName") { "Ada" }
@@ -358,7 +362,7 @@ public class RdgBuilder<T : Any>
                 configBuilder.objectOverride(
                     target.owner,
                     fieldName,
-                    Generator { fieldValue(fieldName, target.valueType, scope.rule()) },
+                    Generator { fieldValue(fieldName, target, scope.rule()) },
                 )
             }
             for (fieldName in exclusions) {
@@ -388,17 +392,19 @@ public class RdgBuilder<T : Any>
 
         /**
          * The value a field rule gave, as its field holds it. The value must fit the field, which the
-         * compiler does not check for a rule by name. A field that is filled after construction holds the
-         * value that a value class wraps, so a value class is unwrapped until it fits.
+         * compiler does not check for a rule by name: `null` only where the property is nullable, and a
+         * value of the field's class. A field that is filled after construction holds the value that a
+         * value class wraps, so a value class is unwrapped until it fits.
          */
         private fun fieldValue(
             fieldName: String,
-            valueType: Class<*>?,
+            target: RuleTarget,
             value: Any?,
         ): Any? {
-            if (valueType == null) {
-                return value
+            check(value != null || target.nullable) {
+                "The rule for '$fieldName' of ${type.name} gave null, but the property is not nullable"
             }
+            val valueType = target.valueType ?: return value
             var fitted = value
             while (fitted != null && !valueType.isInstance(fitted) &&
                 fitted.javaClass.isAnnotationPresent(JvmInline::class.java)
@@ -429,12 +435,14 @@ public class RdgBuilder<T : Any>
         }
 
         /**
-         * Where a field rule applies: the [owner] type under which it is looked up, and the class that its
-         * value must be an instance of, or `null` where the construction adapter takes the value as it is.
+         * Where a field rule applies: the [owner] type under which it is looked up, the class that its value
+         * must be an instance of, or `null` where the construction adapter takes the value as it is, and
+         * whether the rule may give `null`. The adapter checks a constructor parameter for `null` itself.
          */
         private class RuleTarget(
             val owner: Class<*>,
             val valueType: Class<*>?,
+            val nullable: Boolean = true,
         )
 
         /**
@@ -512,8 +520,23 @@ public class RdgBuilder<T : Any>
                         field.declaringClass
                     },
                     field.type.kotlin.javaObjectType,
+                    nullable = !holdsNoNull(field),
                 )
             }
+
+            /**
+             * Whether [field] backs a Kotlin property whose type says that it holds no `null`. A Java field
+             * says nothing, nor does a property whose type comes from Java, which reflection marks with `!`,
+             * or is a type parameter, which may stand for a nullable type.
+             */
+            private fun holdsNoNull(field: Field): Boolean =
+                runCatching {
+                    val declared =
+                        field.declaringClass.kotlin.declaredMemberProperties
+                            .first { property -> property.javaField == field }
+                            .returnType
+                    !declared.isMarkedNullable && declared.classifier is KClass<*> && !declared.toString().endsWith("!")
+                }.getOrDefault(false)
 
             /**
              * Returns the backing field an exclusion matches. A constructor parameter that is required and

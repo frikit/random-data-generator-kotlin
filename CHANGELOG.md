@@ -104,6 +104,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A rule by name whose value is of another type than its field, such as `rule("age") { "text" }`, fails with "The
   rule for 'age' of … gave a java.lang.String, but the property holds a java.lang.Integer" instead of an
   `argument type mismatch` three causes deep.
+- A rule by name that gives `null` for a Kotlin property that is not nullable and that core fills as a field, such
+  as `rule("text") { null }` for `var text: String = ""`, put the `null` into the object, where reading `text`
+  failed later. It now fails when the object is generated, with "The rule for 'text' of … gave null, but the
+  property is not nullable". A nullable property, a Java field and a property whose type comes from Java or is a
+  type parameter still take `null`.
 - A rule that gives a value class to a property that is filled after construction, such as
   `rule(Account::id) { UserId("a-1") }` for `var id: UserId`, failed with "Could not set field"; the DSL now passes
   the value that the value class wraps.

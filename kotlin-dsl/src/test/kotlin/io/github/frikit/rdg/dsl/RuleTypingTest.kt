@@ -64,6 +64,36 @@ class RuleTypingTest :
                     "but the property holds a java.lang.Integer"
             }
 
+            it("fails with the field's name for null where the property is not nullable") {
+                val failures =
+                    listOf(
+                        shouldThrow<RuntimeException> { rdg<RuledCounter> { rule("label") { null } } },
+                        shouldThrow<RuntimeException> { rdg<RuledCounter> { rule("count") { null } } },
+                        shouldThrow<RuntimeException> { rdg<RuledLate> { rule("late") { null } } },
+                        shouldThrow<RuntimeException> { rdg<RuledChild> { rule("inherited") { null } } },
+                    )
+
+                failures.map { failure -> failure.messages().last() } shouldBe
+                    listOf(
+                        "The rule for 'label' of ${RuledCounter::class.java.name} gave null, but the property is " +
+                            "not nullable",
+                        "The rule for 'count' of ${RuledCounter::class.java.name} gave null, but the property is " +
+                            "not nullable",
+                        "The rule for 'late' of ${RuledLate::class.java.name} gave null, but the property is not " +
+                            "nullable",
+                        "The rule for 'inherited' of ${RuledChild::class.java.name} gave null, but the property " +
+                            "is not nullable",
+                    )
+            }
+
+            it("accepts null where the property's type does not say that it holds none") {
+                val platform = rdg<RuledPlatform> { rule("version") { null } }
+                val generic = rdg<RuledSlot<String>> { rule("item") { null } }
+
+                (platform.version as String?) shouldBe null
+                generic.filled() shouldBe false
+            }
+
             it("accepts a value of the field's type and null for a nullable field") {
                 val counter =
                     rdg<RuledCounter> {
@@ -88,4 +118,28 @@ data class RuledAccount(
 class RuledCounter {
     var count: Int = 0
     var note: String? = "initial"
+    var label: String = "initial"
+}
+
+class RuledLate {
+    lateinit var late: String
+}
+
+open class RuledParent {
+    var inherited: String = "initial"
+}
+
+class RuledChild : RuledParent() {
+    var own: Int = 0
+}
+
+/** A property whose type comes from Java, so Kotlin does not know whether it holds `null`. */
+class RuledPlatform {
+    var version = System.getProperty("java.version")
+}
+
+class RuledSlot<T : Any> {
+    lateinit var item: T
+
+    fun filled(): Boolean = ::item.isInitialized
 }
