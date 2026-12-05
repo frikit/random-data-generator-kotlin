@@ -86,6 +86,28 @@ class RuleTypingTest :
                     )
             }
 
+            it("fails for a value class that the property does not declare, also one that wraps null") {
+                val failure =
+                    shouldThrow<RuntimeException> { rdg<RuledCounter> { rule("label") { RuledMaybe(null) } } }
+
+                failure.messages().last() shouldBe
+                    "The rule for 'label' of ${RuledCounter::class.java.name} gave a ${RuledMaybe::class.java.name}, " +
+                    "but the property holds a java.lang.String"
+            }
+
+            it("stores what the property's own value class wraps, as the field holds it") {
+                val ids =
+                    rdg<RuledIds> {
+                        rule("any") { RuledAnyId("x") }
+                        rule("maybe") { RuledMaybe(null) }
+                        rule("count") { RuledCount(3) }
+                    }
+
+                ids.any.raw shouldBe "x"
+                ids.maybe shouldBe RuledMaybe(null)
+                ids.count shouldBe RuledCount(3)
+            }
+
             it("accepts null where the property's type does not say that it holds none") {
                 val platform = rdg<RuledPlatform> { rule("version") { null } }
                 val generic = rdg<RuledSlot<String>> { rule("item") { null } }
@@ -142,4 +164,26 @@ class RuledSlot<T : Any> {
     lateinit var item: T
 
     fun filled(): Boolean = ::item.isInitialized
+}
+
+@JvmInline
+value class RuledMaybe(
+    val text: String?,
+)
+
+@JvmInline
+value class RuledAnyId(
+    val raw: Any,
+)
+
+@JvmInline
+value class RuledCount(
+    val count: Int,
+)
+
+/** Value classes in the three forms a field holds them: any object, a wrapped `null`, and the boxed class. */
+class RuledIds {
+    var any: RuledAnyId = RuledAnyId("initial")
+    var maybe: RuledMaybe = RuledMaybe("initial")
+    var count: RuledCount? = null
 }

@@ -399,8 +399,10 @@ public class RdgBuilder<T : Any>
         /**
          * The value a field rule gave, as its field holds it. The value must fit the field, which the
          * compiler does not check for a rule by name: `null` only where the property is nullable, and a
-         * value of the field's class. A field that is filled after construction holds the value that a
-         * value class wraps, so a value class is unwrapped until it fits.
+         * value of the field's class. A field that is filled after construction holds the value that the
+         * property's value class wraps, so that class is unwrapped; the property's type decides it, not what
+         * the field could hold, since the field of a value class that wraps `Any` holds any object. A value
+         * class that the property does not declare is a value of another type.
          */
         private fun fieldValue(
             fieldName: String,
@@ -412,13 +414,11 @@ public class RdgBuilder<T : Any>
             }
             val valueType = target.valueType ?: return value
             var fitted = value
-            while (fitted != null && !valueType.isInstance(fitted) &&
-                fitted.javaClass.isAnnotationPresent(JvmInline::class.java)
-            ) {
+            if (target.unwrapped?.isInstance(value) == true) {
                 // Opened, as the function of a private value class is closed to this class.
-                val unbox = fitted.javaClass.getDeclaredMethod(VALUE_CLASS_UNBOX)
+                val unbox = target.unwrapped.getDeclaredMethod(VALUE_CLASS_UNBOX)
                 unbox.isAccessible = true
-                fitted = unbox.invoke(fitted)
+                fitted = unbox.invoke(value)
             }
             if (fitted != null && !valueType.isInstance(fitted)) {
                 throw IllegalStateException(
@@ -444,11 +444,14 @@ public class RdgBuilder<T : Any>
          * Where a field rule applies: the [owner] type under which it is looked up, the class that its value
          * must be an instance of, or `null` where the construction adapter takes the value as it is, and
          * whether the rule may give `null`. The adapter checks a constructor parameter for `null` itself.
+         * [unwrapped] is the value class that the property declares where its field holds what that class
+         * wraps, or `null` where the property declares none or its field holds the value class itself.
          */
         private class RuleTarget(
             val owner: Class<*>,
             val valueType: Class<*>?,
             val nullable: Boolean = true,
+            val unwrapped: Class<*>? = null,
         )
 
         /**
@@ -527,8 +530,21 @@ public class RdgBuilder<T : Any>
                     },
                     field.type.kotlin.javaObjectType,
                     nullable = !holdsNoNull(field),
+                    unwrapped =
+                        declaredType(field)
+                            ?.jvmErasure
+                            ?.takeIf { declared -> declared.isValue && declared.java != field.type }
+                            ?.java,
                 )
             }
+
+            /** The Kotlin type of the property that [field] backs, or `null` where there is none to read. */
+            private fun declaredType(field: Field): KType? =
+                runCatching {
+                    field.declaringClass.kotlin.declaredMemberProperties
+                        .firstOrNull { property -> property.javaField == field }
+                        ?.returnType
+                }.getOrNull()
 
             /**
              * The class that the JVM constructor takes for [parameter]. It is not always the class of the
@@ -547,14 +563,11 @@ public class RdgBuilder<T : Any>
              * says nothing, nor does a property whose type comes from Java, which reflection marks with `!`,
              * or is a type parameter, which may stand for a nullable type.
              */
-            private fun holdsNoNull(field: Field): Boolean =
-                runCatching {
-                    val declared =
-                        field.declaringClass.kotlin.declaredMemberProperties
-                            .first { property -> property.javaField == field }
-                            .returnType
-                    !declared.isMarkedNullable && declared.classifier is KClass<*> && !declared.toString().endsWith("!")
-                }.getOrDefault(false)
+            private fun holdsNoNull(field: Field): Boolean {
+                val declared = declaredType(field) ?: return false
+                return !declared.isMarkedNullable && declared.classifier is KClass<*> &&
+                    !declared.toString().endsWith("!")
+            }
 
             /**
              * Returns the backing field an exclusion matches. Whether a constructor parameter can be left out

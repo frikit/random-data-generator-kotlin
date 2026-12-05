@@ -112,7 +112,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   type parameter still take `null`.
 - A rule that gives a value class to a property that is filled after construction, such as
   `rule(Account::id) { UserId("a-1") }` for `var id: UserId`, failed with "Could not set field"; the DSL now passes
-  the value that the value class wraps.
+  the value that the value class wraps. It unwraps the value class that the property declares, also one that
+  wraps `Any` or `null`, and no other: a value class of another type fails as a value of another type does.
 - A rule for a `val` that a Kotlin class initializes in its body, such as `val total = qty * price`, was accepted
   and never applied. It now fails when the generator is built, as a rule for a computed or delegated property does.
 - `exclude` of a constructor parameter that is required and not nullable is not rejected when the generator is
