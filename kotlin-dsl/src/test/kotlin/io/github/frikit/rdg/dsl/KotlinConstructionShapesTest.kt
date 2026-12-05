@@ -17,6 +17,7 @@ import io.kotest.matchers.types.shouldBeSameInstanceAs
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 import java.util.LinkedList
+import java.util.SortedMap
 
 /**
  * Shapes of Kotlin classes that the construction adapter builds, and what it does with the values that it passes
@@ -241,7 +242,7 @@ class KotlinConstructionShapesTest :
                 typed.list shouldBeSameInstanceAs names
             }
 
-            it("leaves a parameter declared as a collection class with what core gave it") {
+            it("gives a parameter declared as a collection class a copy only where the copy is of that class") {
                 val generated =
                     rdg<ConcreteGenerated> {
                         config {
@@ -254,6 +255,55 @@ class KotlinConstructionShapesTest :
                 generated.names.size shouldBe 2
                 generated.rows.add(mutableListOf("added"))
                 generated.names.add("added")
+                // An ArrayList is what the adapter copies into; a LinkedList keeps what core gave, lists included.
+                generated.rows.first().add("added")
+                generated.linked.size shouldBe 2
+                shouldThrow<UnsupportedOperationException> { generated.linked.first().add("added") }
+            }
+
+            it("gives a generic value class the mutable collection that it wraps") {
+                val rows =
+                    rdg<GenericRowsHolder> {
+                        config {
+                            seed(7L)
+                            collectionSize(1, 1)
+                        }
+                    }
+
+                rows.held.rows.add(1)
+                rows.nested.rows.add(mutableListOf("added"))
+                rows.nested.rows
+                    .first()
+                    .add("added")
+
+                listOf(
+                    rows.held.rows.size,
+                    rows.nested.rows.size,
+                    rows.nested.rows
+                        .first()
+                        .size,
+                ) shouldBe
+                    listOf(2, 2, 2)
+            }
+
+            it("keeps a sorted map sorted where its values become mutable") {
+                val sorted =
+                    rdg<SortedBag> {
+                        config {
+                            seed(7L)
+                            collectionSize(3, 3)
+                        }
+                    }
+                val keys = sorted.byName.keys.toList()
+
+                sorted.byName.values
+                    .first()
+                    .add("added")
+                sorted.byName["\u0000first"] = mutableListOf()
+
+                keys shouldBe keys.sorted()
+                sorted.byName.values.map { names -> names.size } shouldBe listOf(0, 4, 3, 3)
+                sorted.byName.firstKey() shouldBe "\u0000first"
             }
 
             it("leaves a read-only collection as core returned it") {
@@ -504,6 +554,21 @@ data class ConcreteRows(
 data class ConcreteGenerated(
     val rows: ArrayList<MutableList<String>>,
     val names: LinkedList<String>,
+    val linked: LinkedList<MutableList<String>>,
+)
+
+@JvmInline
+value class GenericRows<T>(
+    val rows: MutableList<T>,
+)
+
+data class GenericRowsHolder(
+    val held: GenericRows<Int>,
+    val nested: GenericRows<MutableList<String>>,
+)
+
+data class SortedBag(
+    val byName: SortedMap<String, MutableList<String>>,
 )
 
 @JvmInline

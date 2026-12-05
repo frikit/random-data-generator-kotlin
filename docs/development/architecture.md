@@ -134,11 +134,13 @@ immutable Kotlin class with a message that names `random-data-generator-kotlin-d
 - **Mutable collections.** Core gives a `List` and a `Map` that cannot change. Where a parameter's Kotlin type
   declares a `MutableList`, `MutableSet` or `MutableMap`, at any depth, also as an element of an array, behind a
   type alias or as the property that a value class wraps, the adapter passes a copy in an `ArrayList`,
-  a `LinkedHashSet` or a `LinkedHashMap` with the same elements in the same order. The copy is made of what core
-  generated, never of what a rule gave for the parameter or for a collection inside it, and only where it fits
-  the parameter: a parameter
-  declared as a class, such as `LinkedList<MutableList<String>>`, keeps core's value as it is. Reflection gives a mutable
-  interface and its read-only one the same classifier, so the adapter reads the difference from the type's name.
+  a `LinkedHashSet` or a `LinkedHashMap` with the same elements in the same order, and a `TreeMap` with the
+  comparator for a sorted map. The copy is made of what core generated, never of what a rule gave for the
+  parameter or for a collection inside it, and only where it fits the parameter: a parameter declared as a class
+  that the copy is not, such as `LinkedList<MutableList<String>>`, keeps core's value as it is. Reflection gives a
+  mutable interface and its read-only one the same classifier, so the adapter reads the difference from the
+  type's name. For the property of a generic value class it reads the name that the class's source wrote, since
+  the type with the type arguments filled in is rebuilt and names the read-only interface.
   The adapter sees only the parameters of the constructors it calls: a property that core fills as a field, in a
   class body or in a class with only `var` properties, holds what core gave.
 - **Value classes** are generated as the value they wrap, under the parameter's name, and boxed through their

@@ -142,14 +142,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   getter (`@get:Size`) never did, while the same value class generated itself met them all. The constraints of the
   parameter, the field and the getter now count together. The values of such a property change for the same seed.
 - A constructor parameter declared `MutableList` or `MutableMap`, also inside another collection or an array,
-  behind a type alias or as the property of a value class, received a list
+  behind a type alias or as the property of a value class, also a generic one, received a list
   or a map that cannot change, so the first `add` or `put` threw `UnsupportedOperationException`. A class that the
   construction adapter builds, which is one with a `val`, a default parameter or a value-class parameter, now gets
   an `ArrayList`, a `LinkedHashSet` or a `LinkedHashMap` with the same elements in the same order; the values of a
   seed do not change. A collection that a rule gives, for the parameter or as an element, is passed as the rule
-  gave it. A parameter
-  declared as a collection class, such as `ArrayList<MutableList<String>>`, keeps what core gave, with the lists
-  inside it as they were. A property that core fills as a field, such as `var tags = mutableListOf<String>()` in a
+  gave it. A `SortedMap` whose values are mutable collections stays a sorted map with its comparator. A parameter
+  declared as a collection class that the copy is not, such as `LinkedList<MutableList<String>>`, keeps what core
+  gave, with the lists inside it as they were. A property that core fills as a field, such as `var tags = mutableListOf<String>()` in a
   class body or any property of a class with only `var` properties and no default, still holds core's unmodifiable
   `List` or `Map`.
 - A root type that object generation cannot fill by itself fails with the reason. `rdg<Box<String>>()` failed with

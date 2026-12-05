@@ -13,6 +13,8 @@ import java.lang.reflect.Modifier
 import java.lang.reflect.Parameter
 import java.lang.reflect.Type
 import java.util.Optional
+import java.util.SortedMap
+import java.util.TreeMap
 import kotlin.Metadata
 import kotlin.reflect.KClass
 import kotlin.reflect.KFunction
@@ -276,55 +278,72 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
     /**
      * [value], which the object engine generated for [member], with a mutable collection wherever its Kotlin
      * [type] declares one: the object engine gives a `List` and a `Map` that cannot change, which a `MutableList`
-     * or a `MutableMap` property must not hold. The copy keeps the elements and their order. Collections inside a
-     * read-only collection are replaced in a copy of it, and a value whose type declares no mutable collection is
-     * returned as it is. So is a value whose declared type is a class, such as `ArrayList` or `LinkedList`, with
-     * the collections inside it: the parameter takes only that class, which a copy is not. And so is what a rule
-     * gave, at any depth: that is the caller's own object.
+     * or a `MutableMap` property must not hold. The copy keeps the elements and their order, and a sorted map its
+     * order. Collections inside a read-only collection are replaced in a copy of it, and a value whose type
+     * declares no mutable collection is returned as it is. So is a value whose declared type is a class that the
+     * copy is not, such as `LinkedList`, with the collections inside it: the parameter takes only that class. And
+     * so is what a rule gave, at any depth: that is the caller's own object.
+     *
+     * [declared] is [type] as the source wrote it. The two differ for the property of a generic value class,
+     * where [type] has the class's type arguments filled in and, rebuilt for that, has lost whether the source
+     * wrote `MutableList` or `List`.
      */
     private fun mutableWhereDeclared(
         member: Member,
         type: KType?,
+        declared: KType?,
         value: Any?,
     ): Any? {
-        if (type == null || !declaresMutableCollection(type)) {
+        if (type == null || !declaresMutableCollection(type, declared)) {
             return value
         }
         val arguments = elementTypes(type) ?: return value
         if (member.ruled(type)) {
             return value
         }
-        val copy = mutableCopy(member, arguments, isMutableCollection(type), value)
+        val written = written(type, declared)
+        val copy = mutableCopy(member, arguments, written.arguments, isReadOnlyCollection(written), value)
         return if (type.jvmErasure.java.isInstance(copy)) copy else value
     }
 
-    /** The copy of [value] that [mutableWhereDeclared] gives for a declared interface, or [value] itself. */
+    /**
+     * The copy of [value] that [mutableWhereDeclared] gives, or [value] itself. [arguments] are the types of the
+     * elements and [written] the same as the source wrote them; the copy is [readOnly] where the source wrote
+     * one of Kotlin's read-only interfaces.
+     */
     private fun mutableCopy(
         member: Member,
         arguments: List<KType?>,
-        mutable: Boolean,
+        written: List<KTypeProjection>,
+        readOnly: Boolean,
         value: Any?,
     ): Any? =
         when {
             value is Map<*, *> && arguments.size == 2 -> {
-                val entries =
-                    value.entries.associateTo(LinkedHashMap()) { entry ->
-                        mutableWhereDeclared(member, arguments[0], entry.key) to
-                            mutableWhereDeclared(member, arguments[1], entry.value)
-                    }
-                if (mutable) entries else java.util.Collections.unmodifiableMap(entries)
+                @Suppress("UNCHECKED_CAST")
+                val entries: MutableMap<Any?, Any?> =
+                    if (value is SortedMap<*, *>) TreeMap(value.comparator() as Comparator<Any?>?) else LinkedHashMap()
+                value.entries.associateTo(entries) { entry ->
+                    mutableWhereDeclared(member, arguments[0], written[0].type, entry.key) to
+                        mutableWhereDeclared(member, arguments[1], written[1].type, entry.value)
+                }
+                if (readOnly) java.util.Collections.unmodifiableMap(entries) else entries
             }
 
             value is Set<*> && arguments.size == 1 -> {
                 val elements =
-                    value.mapTo(LinkedHashSet()) { element -> mutableWhereDeclared(member, arguments[0], element) }
-                if (mutable) elements else java.util.Collections.unmodifiableSet(elements)
+                    value.mapTo(LinkedHashSet()) { element ->
+                        mutableWhereDeclared(member, arguments[0], written[0].type, element)
+                    }
+                if (readOnly) java.util.Collections.unmodifiableSet(elements) else elements
             }
 
             value is Collection<*> && arguments.size == 1 -> {
                 val elements =
-                    value.mapTo(ArrayList()) { element -> mutableWhereDeclared(member, arguments[0], element) }
-                if (mutable) elements else java.util.Collections.unmodifiableList(elements)
+                    value.mapTo(ArrayList()) { element ->
+                        mutableWhereDeclared(member, arguments[0], written[0].type, element)
+                    }
+                if (readOnly) java.util.Collections.unmodifiableList(elements) else elements
             }
 
             value is Array<*> && arguments.size == 1 -> {
@@ -332,7 +351,7 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
                 val copy = value.copyOf()
                 val component = value.javaClass.componentType
                 value.forEachIndexed { index, element ->
-                    val fitted = mutableWhereDeclared(member, arguments[0], element)
+                    val fitted = mutableWhereDeclared(member, arguments[0], written[0].type, element)
                     if (component.isInstance(fitted)) {
                         java.lang.reflect.Array
                             .set(copy, index, fitted)
@@ -346,12 +365,38 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
             }
         }
 
-    private fun declaresMutableCollection(type: KType?): Boolean =
-        type != null &&
-            (
-                isMutableCollection(type) ||
-                    type.arguments.any { projection -> declaresMutableCollection(projection.type) }
-            )
+    /**
+     * [type] as the source wrote it: [declared], or [type] itself where [declared] is a type parameter, whose
+     * place the source of [type] took.
+     */
+    private fun written(
+        type: KType,
+        declared: KType?,
+    ): KType = if (declared == null || declared.classifier is KTypeParameter) type else declared
+
+    private fun declaresMutableCollection(
+        type: KType?,
+        declared: KType?,
+    ): Boolean {
+        if (type == null) {
+            return false
+        }
+        val written = written(type, declared)
+        return isMutableCollection(written) ||
+            type.arguments.withIndex().any { (index, projection) ->
+                declaresMutableCollection(projection.type, written.arguments[index].type)
+            }
+    }
+
+    /**
+     * Whether the source wrote [type] as one of Kotlin's read-only collection interfaces, such as `List`. Every
+     * other collection type may change: Kotlin's mutable interfaces, and the JDK's own types, such as
+     * `SortedMap` and `ArrayList`.
+     */
+    private fun isReadOnlyCollection(type: KType): Boolean {
+        val name = expandedName(type)
+        return name.startsWith(KOTLIN_COLLECTION_PREFIX) && !name.startsWith(MUTABLE_COLLECTION_PREFIX)
+    }
 
     /**
      * Whether [type] is one of Kotlin's mutable collection interfaces. Reflection gives a mutable interface and
@@ -402,7 +447,8 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
      * value that is not a value class is checked for `null` elements and given the mutable collections
      * that [type] declares, where the object engine generated it; what a rule gave is passed as it is. A
      * [rebuilt] type was built from the type arguments of the value classes that wrap it, so its
-     * reflected Java type does not describe it.
+     * reflected Java type does not describe it; [declared] is that type as the value class's source wrote
+     * it, which still says where a collection is mutable.
      */
     private fun generateArgument(
         context: ObjectConstructionContext<*>,
@@ -410,13 +456,14 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
         name: String,
         element: AnnotatedElement?,
         rebuilt: Boolean = false,
+        declared: KType = type,
     ): Any? {
         val valueClass = type.jvmErasure
         if (!valueClass.isValue) {
             val value = context.generate(javaTypeOf(type, context.type, rebuilt), valueClass.java, name, element)
             val member = Member(context, name)
             requireElements(member, type, value, "${context.path}.$name")
-            return mutableWhereDeclared(member, type, value)
+            return mutableWhereDeclared(member, type, declared, value)
         }
         val constructor = valueClass.primaryConstructor!!.apply { isAccessible = true }
         if (context.hasExplicitOverride(name, valueClass.java)) {
@@ -434,7 +481,8 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
         // is generated as nullable and takes the null policy, such as @Null or objectNullProbability. That
         // null is the value class's own; only a value class that is not nullable holds a null inside.
         val generated = if (type.isMarkedNullable) wrapped.withNullability(true) else wrapped
-        val value = generateArgument(context, generated, name, element, rebuilt = generated !== underlying)
+        val value =
+            generateArgument(context, generated, name, element, rebuilt = generated !== underlying, underlying)
         return when {
             value != null -> box(context, valueClass, constructor, value, name)
             type.isMarkedNullable || !wrapped.isMarkedNullable -> null
@@ -645,6 +693,9 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
         private const val ALIAS_EXPANSION = "/* = "
         private const val COMMENT_OPEN = "/*"
         private const val COMMENT_CLOSE = "*/"
+
+        /** How reflection names Kotlin's collection interfaces, such as `kotlin.collections.List`. */
+        private const val KOTLIN_COLLECTION_PREFIX = "kotlin.collections."
 
         /** How reflection names the mutable collection interfaces: `kotlin.collections.MutableList` and the others. */
         private const val MUTABLE_COLLECTION_PREFIX = "kotlin.collections.Mutable"
