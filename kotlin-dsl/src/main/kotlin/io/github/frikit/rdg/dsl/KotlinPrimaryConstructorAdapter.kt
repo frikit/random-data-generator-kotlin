@@ -27,6 +27,7 @@ import kotlin.reflect.full.withNullability
 import kotlin.reflect.jvm.isAccessible
 import kotlin.reflect.jvm.javaConstructor
 import kotlin.reflect.jvm.javaField
+import kotlin.reflect.jvm.javaGetter
 import kotlin.reflect.jvm.javaType
 import kotlin.reflect.jvm.jvmErasure
 
@@ -329,6 +330,14 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
             .firstOrNull { property -> property.name == name }
             ?.javaField
 
+    private fun propertyGetter(
+        owner: Class<*>,
+        name: String?,
+    ): AnnotatedElement? =
+        owner.kotlin.memberProperties
+            .firstOrNull { property -> property.name == name }
+            ?.javaGetter
+
     /**
      * The parameter's or its property's generation annotations, else those declared inside the value
      * classes it wraps, outermost first, else the parameter or its property for nullability.
@@ -345,6 +354,12 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
             ?: field
     }
 
+    /**
+     * The generation annotations of the property that a value class wraps: those of its constructor parameter,
+     * of its field and of its getter together, where the parameter's win over the field's and the field's over
+     * the getter's, as the object engine reads them for a value class that it generates itself. A value class
+     * without any passes the question on to the value class it wraps.
+     */
     private fun valueClassAnnotationElement(type: KType): AnnotatedElement? {
         val valueClass = type.jvmErasure
         if (!valueClass.isValue) {
@@ -356,9 +371,17 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
                 .single()
                 .parameters
                 .single()
-        return listOf(javaParameter, propertyField(valueClass.java, underlying.name))
-            .firstOrNull(::hasGenerationAnnotation)
-            ?: valueClassAnnotationElement(underlying.type)
+        val declared =
+            listOf(
+                javaParameter,
+                propertyField(valueClass.java, underlying.name),
+                propertyGetter(valueClass.java, underlying.name),
+            ).filter(::hasGenerationAnnotation)
+        return when (declared.size) {
+            0 -> valueClassAnnotationElement(underlying.type)
+            1 -> declared.single()
+            else -> MergedAnnotations(declared.filterNotNull())
+        }
     }
 
     private fun hasGenerationAnnotation(element: AnnotatedElement?): Boolean =
@@ -367,6 +390,22 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
             typeName.startsWith("jakarta.validation.") ||
                 typeName.startsWith("io.github.frikit.rdg.generator.object.")
         } == true
+
+    /** The annotations of several declarations as one, where an earlier declaration's annotation of a type wins. */
+    private class MergedAnnotations(
+        private val declarations: List<AnnotatedElement>,
+    ) : AnnotatedElement {
+        override fun <A : Annotation> getAnnotation(annotationClass: Class<A>): A? =
+            declarations.firstNotNullOfOrNull { declaration -> declaration.getAnnotation(annotationClass) }
+
+        override fun getAnnotations(): Array<Annotation> =
+            declarations
+                .flatMap { declaration -> declaration.annotations.asList() }
+                .distinctBy { annotation -> annotation.annotationClass }
+                .toTypedArray()
+
+        override fun getDeclaredAnnotations(): Array<Annotation> = annotations
+    }
 
     private companion object {
         /** The static field in which Kotlin keeps the instance of an `object`. */

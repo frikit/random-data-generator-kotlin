@@ -73,6 +73,23 @@ class KotlinConstructionShapesTest :
                 rdg<SecondaryOnly> { ruleForType<SecondaryOnly> { SecondaryOnly(3) } }.label shouldBe "3"
             }
         }
+
+        describe("constraints inside a value class") {
+
+            it("meets a getter's constraint on the wrapped property of a nested value class") {
+                rdg<GetterSizedCode> { config { seed(7L) } }.text.length shouldBe 3
+                rdg<GetterSizedHolder> { config { seed(7L) } }.code.text.length shouldBe 3
+            }
+
+            it("meets the constraints of the parameter and of the field of the wrapped property together") {
+                val root = rdg<DoublyConstrainedCode> { config { seed(7L) } }
+                val nested = rdg<DoublyConstrainedHolder> { config { seed(7L) } }
+
+                root.text.length shouldBe 3
+                nested.code.text.length shouldBe 3
+                nested.code.text.isBlank() shouldBe false
+            }
+        }
     })
 
 private fun Throwable.messages(): List<String?> = generateSequence(this) { it.cause }.map { it.message }.toList()
@@ -125,3 +142,21 @@ class SecondaryOnly {
         label = text.repeat(repeat)
     }
 }
+
+@JvmInline
+value class GetterSizedCode(
+    @get:Size(min = 3, max = 3) val text: String,
+)
+
+data class GetterSizedHolder(
+    val code: GetterSizedCode,
+)
+
+@JvmInline
+value class DoublyConstrainedCode(
+    @param:NotBlank @field:Size(min = 3, max = 3) val text: String,
+)
+
+data class DoublyConstrainedHolder(
+    val code: DoublyConstrainedCode,
+)

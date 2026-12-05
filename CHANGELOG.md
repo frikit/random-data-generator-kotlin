@@ -100,6 +100,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A value class whose parameter has a default, such as `value class Code(val text: String = "none")`, failed with
   "This callable does not support a default call" when it was generated itself, as in `rdg<Code>()`, or as an
   element of a collection. It keeps its default there, and its `init` block runs.
+- A value class as a constructor parameter lost constraints of the property it wraps: with `@param:NotBlank
+  @field:Size(min = 3, max = 3) val text: String` only the parameter's constraint counted, and a constraint on the
+  getter (`@get:Size`) never did, while the same value class generated itself met them all. The constraints of the
+  parameter, the field and the getter now count together. The values of such a property change for the same seed.
 - An `object` or a companion object that a private class declares, such as a private `data object` of a sealed
   class, failed with "Could not construct type"; generation returns its instance.
 - A class with a `val` and only secondary constructors failed with the advice to add

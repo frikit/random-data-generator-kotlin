@@ -118,7 +118,10 @@ immutable Kotlin class with a message that names `random-data-generator-kotlin-d
   `KotlinJavaTypes` rebuilds a Java type where reflection cannot give one.
 - **Annotations** count when their type is in `jakarta.validation.` or in core's
   `io.github.frikit.rdg.generator.object.` package. A rename of core's package must reach this check;
-  `KotlinCoreAnnotationTest` fails if it does not.
+  `KotlinCoreAnnotationTest` fails if it does not. A parameter without any takes those of the value class it holds:
+  the annotations of the wrapped property's constructor parameter, field and getter together, where the
+  parameter's annotation of a type wins over the field's and the field's over the getter's, so a nested value class
+  meets the constraints that it meets when it is generated itself.
 
 `KotlinJavaTypes.kt` builds the `java.lang.reflect.Type` that core reads for a Kotlin type whose reflected Java type
 does not describe it: one rebuilt from a value class's type arguments, or a parameter of a constructor that Kotlin
