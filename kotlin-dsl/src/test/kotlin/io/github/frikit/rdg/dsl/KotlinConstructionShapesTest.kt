@@ -167,6 +167,36 @@ class KotlinConstructionShapesTest :
                     .map { names -> names?.size } shouldBe listOf(3, 3, 3, 3, 3)
             }
 
+            it("keeps a read-only collection of an aliased mutable one read-only") {
+                val aliased =
+                    rdg<AliasedBag> {
+                        config {
+                            seed(7L)
+                            collectionSize(2, 2)
+                        }
+                    }
+                val generic =
+                    rdg<GenericAliasBag> {
+                        config {
+                            seed(7L)
+                            collectionSize(2, 2)
+                        }
+                    }
+
+                listOf(aliased.inner, aliased.rows, generic.readOnly).forEach { outer ->
+                    shouldThrow<UnsupportedOperationException> {
+                        (outer as MutableList<MutableList<String>>).add(mutableListOf())
+                    }
+                }
+                generic.readOnly.first().add("added")
+                generic.mutable.add("added")
+                generic.mutableOfAliases.add(mutableListOf("added"))
+                generic.mutableOfAliases.first().add("added")
+
+                listOf(generic.readOnly.first().size, generic.mutable.size, generic.mutableOfAliases.size) shouldBe
+                    listOf(3, 3, 3)
+            }
+
             it("gives the elements of an array mutable collections, and leaves a null element as it is") {
                 val arrays =
                     rdg<ArrayOfMutableBag> {
@@ -413,6 +443,16 @@ data class AliasedBag(
     val inner: List<MutableNames>,
     val twice: MutableNamesAgain,
     val rows: MutableNameRows,
+)
+
+typealias MutableBagOf<T> = MutableList<T>
+
+typealias ReadOnlyOf<T> = List<T>
+
+data class GenericAliasBag(
+    val mutable: MutableBagOf<String>,
+    val readOnly: ReadOnlyOf<MutableNames>,
+    val mutableOfAliases: MutableBagOf<MutableNames>,
 )
 
 data class ArrayOfMutableBag(

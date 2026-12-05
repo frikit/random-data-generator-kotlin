@@ -338,11 +338,44 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
     /**
      * Whether [type] is one of Kotlin's mutable collection interfaces. Reflection gives a mutable interface and
      * its read-only one the same classifier, since both are one JVM class, and tells them apart only in the
-     * type's name. The name of a type alias is followed by the type it stands for, as in
-     * `Names /* = kotlin.collections.MutableList<kotlin.String> */`, and that type is the one read.
+     * type's name, which for a type alias is the name of the type it stands for.
      */
-    private fun isMutableCollection(type: KType): Boolean =
-        type.toString().substringAfter(ALIAS_EXPANSION).startsWith(MUTABLE_COLLECTION_PREFIX)
+    private fun isMutableCollection(type: KType): Boolean = expandedName(type).startsWith(MUTABLE_COLLECTION_PREFIX)
+
+    /**
+     * The name of [type] as reflection gives it, or of the type that [type] stands for where it is a type alias.
+     * Reflection writes that type in a comment after the alias, as in
+     * `Names /* = kotlin.collections.MutableList<kotlin.String> */`, and does the same for each type argument
+     * that is an alias. So the alias's own comment is the last one that no other comment contains, and it ends
+     * the name; a type that is no alias, such as `List<Names /* = … */>`, ends otherwise.
+     */
+    private fun expandedName(type: KType): String {
+        val name = type.toString()
+        var depth = 0
+        var opened = -1
+        var index = 0
+        while (index < name.length) {
+            when {
+                name.startsWith(COMMENT_OPEN, index) -> {
+                    if (depth == 0) {
+                        opened = index
+                    }
+                    depth++
+                    index += COMMENT_OPEN.length
+                }
+
+                name.startsWith(COMMENT_CLOSE, index) -> {
+                    depth--
+                    index += COMMENT_CLOSE.length
+                }
+
+                else -> {
+                    index++
+                }
+            }
+        }
+        return if (name.endsWith(COMMENT_CLOSE)) name.substring(opened + ALIAS_EXPANSION.length) else name
+    }
 
     /**
      * Generates an argument of [type]. A value class is generated as the value it wraps, under the
@@ -579,6 +612,8 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
 
         /** What follows the name of a type alias in a type's name, before the type that the alias stands for. */
         private const val ALIAS_EXPANSION = "/* = "
+        private const val COMMENT_OPEN = "/*"
+        private const val COMMENT_CLOSE = "*/"
 
         /** How reflection names the mutable collection interfaces: `kotlin.collections.MutableList` and the others. */
         private const val MUTABLE_COLLECTION_PREFIX = "kotlin.collections.Mutable"
