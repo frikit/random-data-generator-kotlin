@@ -14,6 +14,7 @@ import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
+import io.kotest.property.Arb
 import io.kotest.property.RandomSource
 import io.kotest.property.arbitrary.take
 import java.util.Random
@@ -68,6 +69,27 @@ class SampleConfigurationTest :
                         .toList()
 
                 samples.map { it.label }.toSet() shouldBe setOf("ruled")
+            }
+
+            it("keeps the override's generator, with its state, so a replay needs that state at its start again") {
+                var next = 0
+
+                fun arb(): Arb<Customised> =
+                    rdgReplayObjectArb(
+                        seeded().objectOverride(Customised::class.java, "count", Generator { ++next }).build(),
+                    )
+
+                fun counts(arb: Arb<Customised>) = arb.take(3, RandomSource.seeded(7L)).map { it.count }.toList()
+
+                val shared = arb()
+                val first = counts(shared)
+                val again = counts(shared)
+                next = 0
+                val restarted = counts(arb())
+
+                first shouldBe listOf(1, 2, 3)
+                again shouldBe listOf(4, 5, 6)
+                restarted shouldBe first
             }
 
             it("takes the sample seeds of the same configuration without the override") {

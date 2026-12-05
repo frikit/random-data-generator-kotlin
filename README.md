@@ -133,7 +133,9 @@ checkAllWithRecipe(config, { session -> rdgArb(session) { sample -> EmailGenerat
 ```
 
 Each sample gets its own configuration, seeded from the configuration's seed and Kotest's random source, so the
-Kotest seed that a failure prints replays it. `checkAllWithRecipe` adds the configuration's recipe to the failure
+Kotest seed that a failure prints replays it. That holds for what the library draws: the generator of an override
+is the same object in every sample, so one that keeps state, such as a counter, replays only when the test builds
+it again in the state it started from. `checkAllWithRecipe` adds the configuration's recipe to the failure
 message, also when a generator throws while a sample is drawn, which Kotest alone reports without its seed. It
 takes Kotest's `PropTestConfig` and runs the property in Kotest's `PropertyContext`, as `checkAll` does, so
 `collect` and `classify` work in it and `PropTestConfig(seed = …)` replays a failure. `rdgReplayObjectArb<T>()` samples objects, and `rdgIntArb`, `rdgLongArb`, `rdgDoubleArb` and `rdgPickArb`

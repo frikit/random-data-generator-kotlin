@@ -183,6 +183,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `rdgReplayObjectArb` says why a root type fails that object generation cannot fill by itself, as `rdg<T>()` does:
   a generic root is read without its type arguments, and a `String`, a number, a collection, an array or an enum is
   not a class with properties.
+- The KDoc of `rdgArb` and `rdgReplayObjectArb` and the README say that the Kotest seed replays what the library
+  draws: the generator of an override is the same object in every sample and is not reset, so one that keeps
+  state replays only when the test builds it again in the state it started from.
 - The KDoc of `rdgReplayObjectArb` and the README say what the `Arb` needs and does, which they did not: an
   immutable Kotlin class is sampled only with `random-data-generator-kotlin-dsl` on the classpath too, which the
   Kotest module does not bring, and the default configuration keeps a property's initializer, so

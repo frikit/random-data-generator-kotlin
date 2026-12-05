@@ -43,6 +43,11 @@ import kotlin.reflect.typeOf
  * mapping, which a portable recipe cannot carry: [rdgKotestRecipe] has no recipe for such a configuration, and the
  * Kotest seed replays its samples with the same configuration built in code.
  *
+ * The seed replays what the library draws. A callback that [config] carries, such as the generator of an
+ * override, is the same object in every sample, and the library does not reset it: a callback that counts, reads
+ * a clock of its own or draws from its own random source gives a replay other values, unless the test builds it
+ * again in the state it started from.
+ *
  * @throws IllegalArgumentException when the `Arb` is created, if [config] has a random source that a seed cannot
  * replace: a caller-owned, secure or factory-backed one
  */
@@ -59,6 +64,10 @@ public fun <T> rdgArb(
 /**
  * Creates a replay-safe Kotest [Arb] for objects by deriving a fresh random-data-generator configuration from
  * every host [RandomSource] draw, parented by the seed of [config] (`0` when unseeded).
+ *
+ * The Kotest seed replays what the library draws. A callback that [config] carries, such as the generator of an
+ * override, is the same object in every sample and keeps its state between them, as [rdgArb] describes: give
+ * such a callback no state, or build it again in the state it started from before a replay.
  *
  * Each sample is what core's `ObjectGenerator` gives for `T` and that configuration:
  * - An immutable Kotlin class, such as a data class, is built by the construction adapter of
