@@ -303,7 +303,9 @@ public class RdgBuilder<T : Any>
          * superclass field wherever it appears in the object graph. Computed and delegated properties
          * have no backing field to exclude and are rejected when the generator is built. So is a
          * constructor parameter that is required and not nullable, which has no value to fall back on: an
-         * excluded parameter with a default keeps it, and a nullable one is `null`.
+         * excluded parameter with a default keeps it, and a nullable one is `null`. A `@JvmRecord` class is
+         * built by the object engine itself, which gives an excluded primitive component its default, such
+         * as `0`, and fails for another required one when an object is generated.
          */
         public fun exclude(property: KProperty1<T, *>) {
             exclude(property.name)
