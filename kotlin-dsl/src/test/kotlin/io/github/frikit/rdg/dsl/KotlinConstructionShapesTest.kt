@@ -74,6 +74,67 @@ class KotlinConstructionShapesTest :
             }
         }
 
+        describe("mutable collections") {
+
+            it("gives a parameter declared as a mutable collection a collection that can change") {
+                val bag = rdg<MutableBag> { config { seed(7L) } }
+                val sizes = listOf(bag.list.size, bag.set.size, bag.map.size)
+
+                bag.list.add("added")
+                bag.set.add("added")
+                bag.map["added"] = 1
+
+                listOf(bag.list.size, bag.set.size, bag.map.size) shouldBe sizes.map { size -> size + 1 }
+            }
+
+            it("keeps the elements that the seed gives, in their order") {
+                val bag =
+                    rdg<MutableBag> {
+                        config {
+                            seed(7L)
+                            collectionSize(2, 2)
+                        }
+                    }
+
+                // The values that the same seed gave while these collections could not change.
+                bag.list shouldBe listOf("zPPgtlMzdmAr", "ULdBlFvWhkgWAWbjISmS")
+                bag.set.toList() shouldBe listOf("rNlDtxDFvAX", "oCzQxpvqeqIEPxIA")
+                bag.map.entries.map { entry -> entry.key to entry.value } shouldBe
+                    listOf("wRkLG" to 993675919, "yOBRuCXq" to 417554709)
+            }
+
+            it("gives mutable collections inside a collection too, and leaves null as it is") {
+                val nested =
+                    rdg<NestedMutableBag> {
+                        config {
+                            seed(7L)
+                            collectionSize(2, 2)
+                        }
+                    }
+
+                nested.rows shouldBe listOf(listOf(849826737, 263789998), listOf(211504887, -1973061545))
+                nested.byName.entries.map { entry -> entry.key to entry.value.toList() } shouldBe
+                    listOf(
+                        "HdfOgIFYXQKEyasPGka" to listOf("uDVorUb", "ZydWGjGKvATrkLKvzbg"),
+                        "eusnFRSZQdJnmyvFn" to listOf("bHWBBj", "MkfWOL"),
+                    )
+                nested.rows.first().add(1)
+                nested.byName.values
+                    .first()
+                    .add("added")
+                shouldThrow<UnsupportedOperationException> {
+                    (nested.rows as MutableList<MutableList<Int>>).add(mutableListOf())
+                }
+                nested.maybe shouldBe null
+            }
+
+            it("leaves a read-only collection as core returned it") {
+                val readOnly = rdg<ReadOnlyBag> { config { seed(7L) } }
+
+                shouldThrow<UnsupportedOperationException> { (readOnly.list as MutableList<String>).add("added") }
+            }
+        }
+
         describe("constraints inside a value class") {
 
             it("meets a getter's constraint on the wrapped property of a nested value class") {
@@ -142,6 +203,24 @@ class SecondaryOnly {
         label = text.repeat(repeat)
     }
 }
+
+data class MutableBag(
+    val list: MutableList<String>,
+    val set: MutableSet<String>,
+    val map: MutableMap<String, Int>,
+)
+
+data class ReadOnlyBag(
+    val list: List<String>,
+    val set: Set<String>,
+    val map: Map<String, Int>,
+)
+
+data class NestedMutableBag(
+    val rows: List<MutableList<Int>>,
+    val byName: Map<String, MutableSet<String>>,
+    val maybe: MutableList<String>? = null,
+)
 
 @JvmInline
 value class GetterSizedCode(

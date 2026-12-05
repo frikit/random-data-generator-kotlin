@@ -135,7 +135,7 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
                         "Kotlin non-null constructor parameter '$name' of ${context.type.name} resolved to null",
                     )
                 }
-                arguments[parameter] = value
+                arguments[parameter] = mutableWhereDeclared(parameter.type, value)
             }
         // kotlin-reflect cannot call a value class's constructor with its default argument.
         return if (kotlinType.isValue && arguments.isEmpty()) {
@@ -188,6 +188,60 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
             }
         return type.declaredMethods.single { method -> method.name == VALUE_CLASS_BOX }.invoke(null, wrapped)
     }
+
+    /**
+     * [value] with a mutable collection wherever its Kotlin [type] declares one: the object engine gives a
+     * `List` and a `Map` that cannot change, which a `MutableList` or a `MutableMap` property must not hold.
+     * The copy keeps the elements and their order. Collections inside a read-only collection are replaced in
+     * a copy of it, and a value whose type declares no mutable collection is returned as it is.
+     */
+    private fun mutableWhereDeclared(
+        type: KType?,
+        value: Any?,
+    ): Any? {
+        if (type == null || !declaresMutableCollection(type)) {
+            return value
+        }
+        val arguments = type.arguments.map { projection -> projection.type }
+        val mutable = isMutableCollection(type)
+        return when {
+            value is Map<*, *> && arguments.size == 2 -> {
+                val entries =
+                    value.entries.associateTo(LinkedHashMap()) { entry ->
+                        mutableWhereDeclared(arguments[0], entry.key) to mutableWhereDeclared(arguments[1], entry.value)
+                    }
+                if (mutable) entries else java.util.Collections.unmodifiableMap(entries)
+            }
+
+            value is Set<*> && arguments.size == 1 -> {
+                val elements = value.mapTo(LinkedHashSet()) { element -> mutableWhereDeclared(arguments[0], element) }
+                if (mutable) elements else java.util.Collections.unmodifiableSet(elements)
+            }
+
+            value is Collection<*> && arguments.size == 1 -> {
+                val elements = value.mapTo(ArrayList()) { element -> mutableWhereDeclared(arguments[0], element) }
+                if (mutable) elements else java.util.Collections.unmodifiableList(elements)
+            }
+
+            else -> {
+                value
+            }
+        }
+    }
+
+    private fun declaresMutableCollection(type: KType?): Boolean =
+        type != null &&
+            (
+                isMutableCollection(type) ||
+                    type.arguments.any { projection -> declaresMutableCollection(projection.type) }
+            )
+
+    /**
+     * Whether [type] is one of Kotlin's mutable collection interfaces. Reflection gives a mutable interface and
+     * its read-only one the same classifier, since both are one JVM class, and tells them apart only in the
+     * type's name.
+     */
+    private fun isMutableCollection(type: KType): Boolean = type.toString().startsWith(MUTABLE_COLLECTION_PREFIX)
 
     /**
      * Generates an argument of [type]. A value class is generated as the value it wraps, under the
@@ -414,5 +468,8 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
         /** The static functions that Kotlin compiles into a value class. */
         private const val VALUE_CLASS_DEFAULT = "constructor-impl\$default"
         private const val VALUE_CLASS_BOX = "box-impl"
+
+        /** How reflection names the mutable collection interfaces: `kotlin.collections.MutableList` and the others. */
+        private const val MUTABLE_COLLECTION_PREFIX = "kotlin.collections.Mutable"
     }
 }

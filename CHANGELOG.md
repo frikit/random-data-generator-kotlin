@@ -104,6 +104,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   @field:Size(min = 3, max = 3) val text: String` only the parameter's constraint counted, and a constraint on the
   getter (`@get:Size`) never did, while the same value class generated itself met them all. The constraints of the
   parameter, the field and the getter now count together. The values of such a property change for the same seed.
+- A constructor parameter declared `MutableList` or `MutableMap`, also inside another collection, received a list
+  or a map that cannot change, so the first `add` or `put` threw `UnsupportedOperationException`. A class that the
+  construction adapter builds, which is one with a `val`, a default parameter or a value-class parameter, now gets
+  an `ArrayList`, a `LinkedHashSet` or a `LinkedHashMap` with the same elements in the same order; the values of a
+  seed do not change. A property that core fills as a field, such as `var tags = mutableListOf<String>()` in a
+  class body or any property of a class with only `var` properties and no default, still holds core's unmodifiable
+  `List` or `Map`.
 - An `object` or a companion object that a private class declares, such as a private `data object` of a sealed
   class, failed with "Could not construct type"; generation returns its instance.
 - A class with a `val` and only secondary constructors failed with the advice to add
