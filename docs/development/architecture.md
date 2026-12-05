@@ -107,6 +107,8 @@ immutable Kotlin class with a message that names `random-data-generator-kotlin-d
   parameter or a parameter of a value-class type and no no-argument constructor beside it: the JVM form of such a
   constructor stands beside a synthetic one, and core cannot choose between the two. Other classes, such as a class
   with only `var` properties and no default, are filled field by field by core.
+  `supports` sees the class and not the configuration, so a class it claims is built by the adapter under every
+  construction policy, `UNSAFE_CONSTRUCTOR_BYPASS` included.
 - **`sealedSubclasses`** lists a sealed type's subclasses from Kotlin metadata; core picks one.
 - **`construct`** returns the instance of an `object` or a companion object, also one that a private class
   declares, and fails for an abstract type that needs a concrete type rule and for a class with a `val` and no

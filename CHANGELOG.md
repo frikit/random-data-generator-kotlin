@@ -116,6 +116,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A class with only `var` properties and a default on some of its constructor parameters, such as
   `data class Draft(var id: Int, var label: String = "new")`, failed with "Could not construct type". It is built
   through its primary constructor, and `label` keeps its default unless a rule names it, as in a class with a `val`.
+  With `constructionPolicy(UNSAFE_CONSTRUCTOR_BYPASS)` core built such a class without calling a constructor and
+  generated every property. The construction adapter cannot see the policy, so the class is built through its
+  primary constructor there too: `label` keeps its default, the other values change for the same seed, and
+  `exclude` of a required parameter that is not nullable fails when the generator is built.
 - A value class whose parameter has a default, such as `value class Code(val text: String = "none")`, failed with
   "This callable does not support a default call" when it was generated itself, as in `rdg<Code>()`, or as an
   element of a collection. It keeps its default there, and its `init` block runs.

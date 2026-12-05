@@ -5,6 +5,7 @@
  */
 package io.github.frikit.rdg.dsl
 
+import io.github.frikit.rdg.generator.`object`.ObjectConstructionPolicy
 import io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
@@ -30,6 +31,20 @@ class KotlinConstructionShapesTest :
 
                 ordinary.label shouldBe "fixed"
                 ordinary shouldBe rdg<VarWithDefault> { config { seed(7L) } }
+            }
+
+            it("builds such a class through its primary constructor under the bypass policy too") {
+                val bypassed =
+                    rdg<VarWithDefault> {
+                        config {
+                            seed(7L)
+                            constructionPolicy(ObjectConstructionPolicy.UNSAFE_CONSTRUCTOR_BYPASS)
+                        }
+                    }
+
+                // The adapter cannot see the policy, so a class it claims is built the same way under each.
+                bypassed.label shouldBe "fixed"
+                bypassed shouldBe rdg<VarWithDefault> { config { seed(7L) } }
             }
 
             it("lets a rule replace the default of such a class") {
