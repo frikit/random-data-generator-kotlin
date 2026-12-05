@@ -5,7 +5,9 @@
  */
 package io.github.frikit.rdg.dsl
 
+import io.github.frikit.rdg.generator.Generator
 import io.github.frikit.rdg.generator.`object`.ObjectConstructionPolicy
+import io.github.frikit.rdg.generator.`object`.Randomizer
 import io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
@@ -396,6 +398,13 @@ class KotlinConstructionShapesTest :
                 nested.byName.isEmpty() shouldBe false
             }
 
+            it("passes on what the generator of a @Randomizer gives unread") {
+                val holder = rdg<RandomizedHolder>()
+
+                (holder.rows is Unreadable) shouldBe true
+                (holder.wrapped.rows is Unreadable) shouldBe true
+            }
+
             it("takes what a rule gives a parameter whose type argument is projected in") {
                 val items = mutableListOf<Any?>(null, 3)
                 val array = arrayOf<Any?>(null, 3)
@@ -630,6 +639,20 @@ class Unreadable : AbstractList<Int>() {
 
 data class UnreadHolder(
     val rows: List<Int>,
+)
+
+class UnreadableRows : Generator<List<Int>> {
+    override fun generate(): List<Int> = Unreadable()
+}
+
+@JvmInline
+value class RandomizedRows(
+    @field:Randomizer(UnreadableRows::class) val rows: List<Int>,
+)
+
+data class RandomizedHolder(
+    @field:Randomizer(UnreadableRows::class) val rows: List<Int>,
+    val wrapped: RandomizedRows,
 )
 
 data class UnreadNestedHolder(

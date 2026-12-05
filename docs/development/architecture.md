@@ -128,7 +128,8 @@ immutable Kotlin class with a message that names `random-data-generator-kotlin-d
   arguments. An element whose type is a type parameter is not checked, because the adapter cannot see what it is
   bound to, nor one of a type argument that is projected `in`. The check is for what core generated: where
   `hasExplicitOverride` says that a rule gives the parameter, or a type rule the class of a collection inside it,
-  that value is the caller's own object and is neither read nor copied. In what core generated the check reads
+  or where a `@Randomizer` names the parameter's generator, that value is the caller's own object and is neither
+  read nor copied. A value from a custom registry or an extension module cannot be told from a generated one. In what core generated the check reads
   only a `Collection`, a `Map` or an array whose declared type is an array or a type of `java.util`, entry by
   entry: the type arguments of a caller's own class need not be the types of its elements.
 - **Mutable collections.** Core gives a `List` and a `Map` that cannot change. Where a parameter's Kotlin type

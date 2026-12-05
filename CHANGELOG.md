@@ -204,7 +204,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   non-null element 'Node.children[0]' of … resolved to null", as it already did for a parameter that is not
   nullable. Until core stops giving `null` there, declare the element type nullable or register a rule for the
   property. The check is for what generation produced. What a rule gives, for the parameter or as a type rule for
-  a collection inside it, is the caller's own object: it reaches the constructor as the rule gave it, and is not
+  a collection inside it, or what the generator of a `@Randomizer` gives, is the caller's own object: it reaches the constructor as the rule gave it, and is not
   read, copied or checked. In what generation produced, the check reads a collection, a map or an array whose
   declared type is an array or a type of `java.util`, which Kotlin's `List`, `Set` and `Map` are, and skips a
   type argument that is projected `in`, whose elements may be `null`.

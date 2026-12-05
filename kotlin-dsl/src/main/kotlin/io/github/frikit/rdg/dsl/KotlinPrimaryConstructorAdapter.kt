@@ -7,6 +7,7 @@ package io.github.frikit.rdg.dsl
 
 import io.github.frikit.rdg.generator.`object`.ObjectConstructionAdapter
 import io.github.frikit.rdg.generator.`object`.ObjectConstructionContext
+import io.github.frikit.rdg.generator.`object`.Randomizer
 import java.lang.reflect.AnnotatedElement
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Modifier
@@ -461,7 +462,7 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
         val valueClass = type.jvmErasure
         if (!valueClass.isValue) {
             val value = context.generate(javaTypeOf(type, context.type, rebuilt), valueClass.java, name, element)
-            val member = Member(context, name)
+            val member = Member(context, name, element)
             requireElements(member, type, value, "${context.path}.$name")
             return mutableWhereDeclared(member, type, declared, value)
         }
@@ -666,16 +667,28 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
         override fun getDeclaredAnnotations(): Array<Annotation> = annotations
     }
 
-    /** A constructor parameter that is being resolved: the construction it belongs to and its name. */
-    private class Member(
+    /**
+     * A constructor parameter that is being resolved: the construction it belongs to, its name and the
+     * [element] whose annotations it is generated under.
+     */
+    private inner class Member(
         val context: ObjectConstructionContext<*>,
         val name: String,
+        private val element: AnnotatedElement?,
     ) {
+        /** Whether a `@Randomizer` names the generator of this parameter, on it or on its property's field. */
+        private val randomized by lazy {
+            listOf(element, propertyField(context.type, name)).any { annotated ->
+                annotated?.isAnnotationPresent(Randomizer::class.java) == true
+            }
+        }
+
         /**
-         * Whether a rule gives the values of [type] for this parameter: a rule for the parameter itself, or a
-         * type rule for the class of [type], which also gives the elements of that class inside a collection.
+         * Whether the caller gives the values of [type] for this parameter: by a rule for the parameter itself,
+         * by a type rule for the class of [type], which also gives the elements of that class inside a
+         * collection, or by the generator of a `@Randomizer`.
          */
-        fun ruled(type: KType): Boolean = context.hasExplicitOverride(name, type.jvmErasure.java)
+        fun ruled(type: KType): Boolean = randomized || context.hasExplicitOverride(name, type.jvmErasure.java)
     }
 
     private companion object {
