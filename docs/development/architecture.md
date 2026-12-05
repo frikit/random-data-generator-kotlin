@@ -130,7 +130,8 @@ immutable Kotlin class with a message that names `random-data-generator-kotlin-d
   `java.util`: another `Iterable` may give its elements once, and the type arguments of a caller's own class need
   not be the types of its elements.
 - **Mutable collections.** Core gives a `List` and a `Map` that cannot change. Where a parameter's Kotlin type
-  declares a `MutableList`, `MutableSet` or `MutableMap`, at any depth, the adapter passes a copy in an `ArrayList`,
+  declares a `MutableList`, `MutableSet` or `MutableMap`, at any depth, also as an element of an array, behind a
+  type alias or as the property that a value class wraps, the adapter passes a copy in an `ArrayList`,
   a `LinkedHashSet` or a `LinkedHashMap` with the same elements in the same order. The copy is made of what core
   generated, never of what a rule gave for the parameter, and only where it fits the parameter: a parameter
   declared as a class, such as `LinkedList<MutableList<String>>`, keeps core's value as it is. Reflection gives a mutable

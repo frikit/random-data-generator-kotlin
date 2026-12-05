@@ -144,6 +144,55 @@ class KotlinConstructionShapesTest :
                 nested.maybe shouldBe null
             }
 
+            it("sees a mutable collection behind a type alias") {
+                val aliased =
+                    rdg<AliasedBag> {
+                        config {
+                            seed(7L)
+                            collectionSize(2, 2)
+                        }
+                    }
+
+                aliased.names.add("added")
+                aliased.maybe!!.add("added")
+                aliased.inner.first().add("added")
+                aliased.twice.add("added")
+                aliased.rows.first().add("added")
+
+                listOf(aliased.names, aliased.maybe, aliased.inner.first(), aliased.twice, aliased.rows.first())
+                    .map { names -> names?.size } shouldBe listOf(3, 3, 3, 3, 3)
+            }
+
+            it("gives the elements of an array mutable collections, and leaves a null element as it is") {
+                val arrays =
+                    rdg<ArrayOfMutableBag> {
+                        config {
+                            seed(7L)
+                            collectionSize(2, 2)
+                        }
+                    }
+                val nulls = rdg<ArrayOfNullableMutableBag> { ruleForType<MutableList<String>?> { null } }
+
+                arrays.rows.forEach { row -> row.add("added") }
+
+                arrays.rows.map { row -> row.size } shouldBe listOf(3, 3)
+                nulls.rows.toSet() shouldBe setOf(null)
+            }
+
+            it("gives a nested value class the mutable collection that it wraps") {
+                val outside =
+                    rdg<MutableOutside> {
+                        config {
+                            seed(7L)
+                            collectionSize(2, 2)
+                        }
+                    }
+
+                outside.inside.children.add("added")
+
+                outside.inside.children.size shouldBe 3
+            }
+
             it("passes the collection that a rule gives as the rule gave it") {
                 val rows = LinkedList(listOf(mutableListOf("one")))
                 val names = mutableListOf("a")
@@ -231,6 +280,16 @@ class KotlinConstructionShapesTest :
 
                 nullable.items.toSet() shouldBe setOf(null)
                 generic.box.items.toSet() shouldBe setOf(null)
+            }
+
+            it("fails with the member path for a null in the list that a nested value class wraps") {
+                val failure =
+                    shouldThrow<ObjectGenerationException> {
+                        rdg<ElementWrapHolder> { ruleForType<ElementItem?> { null } }
+                    }
+
+                failure.messages().joinToString("\n") shouldContain
+                    "Kotlin non-null element 'ElementWrapHolder.wrap[0]'"
             }
 
             it("checks a list that a rule gives the parameter") {
@@ -331,6 +390,37 @@ data class NestedMutableBag(
     val maybe: MutableList<String>? = null,
 )
 
+typealias MutableNames = MutableList<String>
+
+typealias MutableNamesAgain = MutableNames
+
+typealias MutableNameRows = List<MutableNames>
+
+data class AliasedBag(
+    val names: MutableNames,
+    val maybe: MutableNames?,
+    val inner: List<MutableNames>,
+    val twice: MutableNamesAgain,
+    val rows: MutableNameRows,
+)
+
+data class ArrayOfMutableBag(
+    val rows: Array<MutableList<String>>,
+)
+
+data class ArrayOfNullableMutableBag(
+    val rows: Array<MutableList<String>?>,
+)
+
+@JvmInline
+value class MutableInside(
+    val children: MutableList<String>,
+)
+
+data class MutableOutside(
+    val inside: MutableInside,
+)
+
 data class ConcreteRows(
     val rows: LinkedList<MutableList<String>>,
 )
@@ -372,6 +462,15 @@ data class ElementMapHolder(
 
 data class ElementArrayHolder(
     val rows: Array<List<ElementItem>>,
+)
+
+@JvmInline
+value class ElementWrap(
+    val items: List<ElementItem>,
+)
+
+data class ElementWrapHolder(
+    val wrap: ElementWrap,
 )
 
 data class NullableElementHolder(

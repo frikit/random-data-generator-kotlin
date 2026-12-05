@@ -135,14 +135,7 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
                         "Kotlin non-null constructor parameter '$name' of ${context.type.name} resolved to null",
                     )
                 }
-                requireElements(context, parameter.type, value, "${context.path}.$name")
-                // What a rule gives is the caller's own object, and the constructor gets that object.
-                arguments[parameter] =
-                    if (context.hasExplicitOverride(name, rawType)) {
-                        value
-                    } else {
-                        mutableWhereDeclared(parameter.type, value)
-                    }
+                arguments[parameter] = value
             }
         // kotlin-reflect cannot call a value class's constructor with its default argument.
         return if (kotlinType.isValue && arguments.isEmpty()) {
@@ -305,6 +298,20 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
                 if (mutable) elements else java.util.Collections.unmodifiableList(elements)
             }
 
+            value is Array<*> && arguments.size == 1 -> {
+                // A copy of the same array class, so it fits wherever the array did.
+                val copy = value.copyOf()
+                val component = value.javaClass.componentType
+                value.forEachIndexed { index, element ->
+                    val fitted = mutableWhereDeclared(arguments[0], element)
+                    if (component.isInstance(fitted)) {
+                        java.lang.reflect.Array
+                            .set(copy, index, fitted)
+                    }
+                }
+                copy
+            }
+
             else -> {
                 value
             }
@@ -320,14 +327,18 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
     /**
      * Whether [type] is one of Kotlin's mutable collection interfaces. Reflection gives a mutable interface and
      * its read-only one the same classifier, since both are one JVM class, and tells them apart only in the
-     * type's name.
+     * type's name. The name of a type alias is followed by the type it stands for, as in
+     * `Names /* = kotlin.collections.MutableList<kotlin.String> */`, and that type is the one read.
      */
-    private fun isMutableCollection(type: KType): Boolean = type.toString().startsWith(MUTABLE_COLLECTION_PREFIX)
+    private fun isMutableCollection(type: KType): Boolean =
+        type.toString().substringAfter(ALIAS_EXPANSION).startsWith(MUTABLE_COLLECTION_PREFIX)
 
     /**
      * Generates an argument of [type]. A value class is generated as the value it wraps, under the
      * parameter's name and constraints, and boxed through its primary constructor, so its `init`
-     * block runs; a rule for the parameter or the value class supplies the value class itself. A
+     * block runs; a rule for the parameter or the value class supplies the value class itself. The
+     * value that is not a value class is checked for `null` elements and given the mutable collections
+     * that [type] declares, unless a rule gave it: that is the caller's own object, passed as it is. A
      * [rebuilt] type was built from the type arguments of the value classes that wrap it, so its
      * reflected Java type does not describe it.
      */
@@ -340,7 +351,9 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
     ): Any? {
         val valueClass = type.jvmErasure
         if (!valueClass.isValue) {
-            return context.generate(javaTypeOf(type, context.type, rebuilt), valueClass.java, name, element)
+            val value = context.generate(javaTypeOf(type, context.type, rebuilt), valueClass.java, name, element)
+            requireElements(context, type, value, "${context.path}.$name")
+            return if (context.hasExplicitOverride(name, valueClass.java)) value else mutableWhereDeclared(type, value)
         }
         val constructor = valueClass.primaryConstructor!!.apply { isAccessible = true }
         if (context.hasExplicitOverride(name, valueClass.java)) {
@@ -552,6 +565,9 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
 
         /** The package of the JDK's collections and maps, such as `List`, `LinkedList` and `Map`. */
         private const val JDK_COLLECTIONS_PACKAGE = "java.util."
+
+        /** What follows the name of a type alias in a type's name, before the type that the alias stands for. */
+        private const val ALIAS_EXPANSION = "/* = "
 
         /** How reflection names the mutable collection interfaces: `kotlin.collections.MutableList` and the others. */
         private const val MUTABLE_COLLECTION_PREFIX = "kotlin.collections.Mutable"
