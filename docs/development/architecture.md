@@ -166,11 +166,19 @@ are part of its API.
   and shrinkers that stay inside a half-open range, or, for `rdgPickArb`, shrink toward the front of the list.
 - **`rdgKotestRecipe(config)`** returns core's portable recipe of `config`, with seed `0` when `config` is
   unseeded, as `GenerationRecipe.serializeForDiagnostics` writes it.
-- **`checkAllWithRecipe`** runs Kotest's `checkAll` and, when the property fails, throws an `AssertionError` with
-  the failure as its cause. Its message is Kotest's, with Kotest's seed, then a blank line, a header that starts
-  with `random-data-generator recipe` and says how the recipe's clock was read, and the recipe. One overload takes
-  an `Arb` and reads the clock when the failure is reported; the other takes a factory, snapshots the clock once
-  with `GeneratorConfig.snapshotClock` before sampling, and uses that snapshot for every sample and for the recipe.
+- **`checkAllWithRecipe`** runs Kotest's `checkAll` with the caller's `PropTestConfig` and property, which has
+  Kotest's `PropertyContext` as its receiver, and returns that context. When the property fails, it throws an
+  `AssertionError` with the failure as its cause. Its message is Kotest's, with Kotest's seed, then a blank line, a
+  header that starts with `random-data-generator recipe` and says how the recipe's clock was read, and the recipe.
+  One overload takes an `Arb` and reads the clock when the failure is reported; the other takes a factory,
+  snapshots the clock once with `GeneratorConfig.snapshotClock` before sampling, and uses that snapshot for every
+  sample and for the recipe.
+- **A generator that throws while a sample is drawn** passes through Kotest without a seed report. So
+  `checkAllWithRecipe` samples through a wrapper of the `Arb` that keeps the seed of the `RandomSource` Kotest gave
+  it, and rethrows such an exception as an `AssertionError` that names the exception, that seed and the recipe. It
+  does not set a seed of its own, which Kotest's `failOnSeed` and its file of failed seeds would see. A
+  cancellation is rethrown as it is. Where the configuration has no recipe, the failure says why in the recipe's
+  place.
 
 A sample needs only the configuration's seed, so the `Arb`s sample any configuration whose random source a seed
 can replace, also one that has no portable recipe because it holds an override, an exclusion, a subtype mapping, a

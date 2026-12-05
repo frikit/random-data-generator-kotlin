@@ -15,13 +15,17 @@ import io.github.frikit.rdg.generator.`object`.ObjectGenerator
 import io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
 import io.github.frikit.rdg.generator.selection.PickGenerator
 import io.kotest.property.Arb
+import io.kotest.property.Classifier
 import io.kotest.property.PropTestConfig
+import io.kotest.property.PropertyContext
 import io.kotest.property.RandomSource
+import io.kotest.property.Sample
 import io.kotest.property.Shrinker
 import io.kotest.property.arbitrary.DoubleShrinker
 import io.kotest.property.arbitrary.IntShrinker
 import io.kotest.property.arbitrary.LongShrinker
 import io.kotest.property.arbitrary.arbitrary
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.nextDown
 import kotlin.reflect.KType
 import kotlin.reflect.typeOf
@@ -243,40 +247,47 @@ public fun rdgKotestRecipe(config: GeneratorConfig = GeneratorConfig.defaults())
     config.kotestPortableRecipe().serializeForDiagnostics()
 
 /**
- * Runs [io.kotest.property.checkAll] over [arb] and, when the property fails, rethrows the
- * assertion error with the random-data-generator recipe of [config] appended alongside Kotest's own seed
- * report, so a CI failure carries both replay halves.
+ * Runs [io.kotest.property.checkAll] over [arb] and, when the test fails, rethrows the failure with the
+ * random-data-generator recipe of [config] appended alongside Kotest's own seed report, so a CI failure carries
+ * both replay halves.
+ *
+ * [property] and [propTestConfig] are those of Kotest's `checkAll`: the property runs with the
+ * [PropertyContext] as its receiver, so `collect` and `classify` resolve in it, and the returned context holds
+ * what they recorded. Pass the seed that a failure printed as `PropTestConfig(seed = …)` to replay it.
+ *
+ * A failed assertion is rethrown as an [AssertionError] whose message is Kotest's, then the recipe. A generator
+ * that throws while a sample is drawn stops Kotest before it reports its seed; that failure is rethrown as an
+ * [AssertionError] too, with the exception, the Kotest seed and the recipe in its message and the exception as its
+ * cause. A cancellation is rethrown as it is.
  *
  * The recipe's clock is read from [config] when the failure is reported, which the appended
  * header states. For temporal replay prefer the `checkAllWithRecipe(config, arbFactory)` overload,
  * which snapshots the clock once for sampling and the recipe, or call
  * [GeneratorConfig.snapshotClock] before creating the Arb and pass that same configuration here.
  * This helper cannot recover the clock used earlier by an independently constructed Arb.
+ *
+ * A [config] that [rdgKotestRecipe] has no recipe for, such as one with an override, does not stop the test: the
+ * failure then says why there is no recipe, and the Kotest seed replays it with the same configuration built in
+ * code.
  */
 public suspend fun <A> checkAllWithRecipe(
     config: GeneratorConfig,
     arb: Arb<A>,
-    property: suspend (A) -> Unit,
-) {
-    try {
-        io.kotest.property.checkAll(arb) { value -> property(value) }
-    } catch (failure: AssertionError) {
-        throw AssertionError(
-            (failure.message ?: "Property failed") +
-                "\n\nrandom-data-generator recipe (configuration portion; combine with the Kotest seed above; clock " +
-                "read when the failure was reported unless the configuration was snapshotted before sampling):\n" +
-                rdgKotestRecipe(config),
-            failure,
-        )
+    propTestConfig: PropTestConfig = PropTestConfig(),
+    property: suspend PropertyContext.(A) -> Unit,
+): PropertyContext =
+    checkAllReporting(arb, propTestConfig, property) {
+        "random-data-generator recipe (configuration portion; combine with the Kotest seed above; clock " +
+            "read when the failure was reported unless the configuration was snapshotted before sampling):\n" +
+            config.recipeOrReason()
     }
-}
 
 /**
  * Runs [io.kotest.property.checkAll] with one clock snapshot shared by sampling and the failure
  * recipe.
  *
  * The clock of [config] is captured once with [GeneratorConfig.snapshotClock]; [arbFactory]
- * receives that snapshot, so every sample sees the same instant, and a failing property is rethrown
+ * receives that snapshot, so every sample sees the same instant, and a failing test is rethrown
  * with the recipe of the same snapshot appended below Kotest's seed report. Replaying the Kotest seed
  * (for example through [propTestConfig]) with a configuration rebuilt from that recipe reproduces the
  * failing samples, including time-relative values.
@@ -289,26 +300,76 @@ public suspend fun <A> checkAllWithRecipe(
  * }
  * ```
  *
- * @throws IllegalArgumentException before sampling when [config] cannot be converted into a
- * portable seed-owned configuration
+ * [property], [propTestConfig], the returned [PropertyContext] and the failures are those of the overload that
+ * takes an `Arb`. A [config] without a recipe, such as one with an override, does not stop the test.
+ *
+ * @throws IllegalArgumentException before sampling when [config] has a random source that a seed cannot replace
  */
 public suspend fun <A> checkAllWithRecipe(
     config: GeneratorConfig,
     arbFactory: (GeneratorConfig) -> Arb<A>,
     propTestConfig: PropTestConfig = PropTestConfig(),
-    property: suspend (A) -> Unit,
-) {
+    property: suspend PropertyContext.(A) -> Unit,
+): PropertyContext {
     val session = config.snapshotClock()
-    val recipe = rdgKotestRecipe(session)
+    session.requireSeedOwned()
+    val recipe = session.recipeOrReason()
+    return checkAllReporting(arbFactory(session), propTestConfig, property) {
+        "random-data-generator recipe (configuration portion with the clock snapshotted before sampling; " +
+            "combine with the Kotest seed above):\n" + recipe
+    }
+}
+
+/**
+ * Runs Kotest's `checkAll` and rethrows what stops it with [recipe] below it. Kotest reports a failed property
+ * with its seed; an exception from the `Arb` passes through Kotest unreported, so the seed is taken from the
+ * random source that the `Arb` was given.
+ */
+private suspend fun <A> checkAllReporting(
+    arb: Arb<A>,
+    propTestConfig: PropTestConfig,
+    property: suspend PropertyContext.(A) -> Unit,
+    recipe: () -> String,
+): PropertyContext {
+    val sampled = SeedRecordingArb(arb)
     try {
-        io.kotest.property.checkAll(propTestConfig, arbFactory(session)) { value -> property(value) }
+        return io.kotest.property.checkAll(propTestConfig, sampled, property)
+    } catch (cancellation: CancellationException) {
+        throw cancellation
     } catch (failure: AssertionError) {
-        throw AssertionError(
-            (failure.message ?: "Property failed") +
-                "\n\nrandom-data-generator recipe (configuration portion with the clock snapshotted before sampling; " +
-                "combine with the Kotest seed above):\n" + recipe,
-            failure,
-        )
+        throw AssertionError((failure.message ?: "Property failed") + "\n\n" + recipe(), failure)
+    } catch (failure: Exception) {
+        val seed = sampled.seed?.let { seed -> "\nRepeat this test by using seed $seed" }.orEmpty()
+        throw AssertionError("Property test stopped by $failure$seed\n\n${recipe()}", failure)
+    }
+}
+
+/** The recipe of this configuration, or the reason why it has none, for a failure report. */
+private fun GeneratorConfig.recipeOrReason(): String =
+    try {
+        rdgKotestRecipe(this)
+    } catch (unavailable: IllegalArgumentException) {
+        "none: ${unavailable.message}"
+    }
+
+/** [arb] itself, which also keeps the seed of the random source that Kotest samples it with. */
+private class SeedRecordingArb<A>(
+    private val arb: Arb<A>,
+) : Arb<A>() {
+    var seed: Long? = null
+        private set
+
+    override val classifier: Classifier<out A>?
+        get() = arb.classifier
+
+    override fun edgecase(rs: RandomSource): Sample<A>? {
+        seed = rs.seed
+        return arb.edgecase(rs)
+    }
+
+    override fun sample(rs: RandomSource): Sample<A> {
+        seed = rs.seed
+        return arb.sample(rs)
     }
 }
 

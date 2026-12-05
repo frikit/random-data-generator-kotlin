@@ -134,7 +134,9 @@ checkAllWithRecipe(config, { session -> rdgArb(session) { sample -> EmailGenerat
 
 Each sample gets its own configuration, seeded from the configuration's seed and Kotest's random source, so the
 Kotest seed that a failure prints replays it. `checkAllWithRecipe` adds the configuration's recipe to the failure
-message. `rdgReplayObjectArb<T>()` samples objects, and `rdgIntArb`, `rdgLongArb`, `rdgDoubleArb` and `rdgPickArb`
+message, also when a generator throws while a sample is drawn, which Kotest alone reports without its seed. It
+takes Kotest's `PropTestConfig` and runs the property in Kotest's `PropertyContext`, as `checkAll` does, so
+`collect` and `classify` work in it and `PropTestConfig(seed = …)` replays a failure. `rdgReplayObjectArb<T>()` samples objects, and `rdgIntArb`, `rdgLongArb`, `rdgDoubleArb` and `rdgPickArb`
 shrink within their range.
 
 `rdgReplayObjectArb<T>()` gives what core's object generation gives, which differs from `rdg<T>()` in two ways:

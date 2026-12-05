@@ -35,6 +35,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the return type, and `ObjectGenerator.generate()`. It now names two functions of this module, which take the
   caller's type with its type arguments and return core's `Generator`, so a later change behind them needs no new
   build of the caller. Code compiled against the earlier form must be compiled again; source code is unchanged.
+- **Breaking, before 1.0.0:** both overloads of `checkAllWithRecipe` take Kotest's property,
+  `suspend PropertyContext.(A) -> Unit`, in place of `suspend (A) -> Unit`, and return the `PropertyContext`, as
+  Kotest's `checkAll` does; the overload that takes an `Arb` gains `propTestConfig: PropTestConfig =
+  PropTestConfig()`, which the other had. So `collect` and `classify` resolve in the property, and the seed that a
+  failure printed replays through either overload. A call with a lambda, such as
+  `checkAllWithRecipe(config, arb) { value -> … }`, compiles as before; a function reference or a stored
+  `suspend (A) -> Unit` must become a lambda, a function that returned the call's `Unit` as an expression body
+  needs a block body, and code compiled against the earlier signatures must be compiled again.
+- A failure that is not a failed assertion, which `checkAllWithRecipe` let pass as it was, is now an
+  `AssertionError` with that exception as its cause; see "Fixed".
 - **Breaking for compiled callers, before 1.0.0:** `rdgReplayObjectArb` is inlined into its callers, whose compiled
   code named core's `ObjectGenerator` constructor, the internal `forKotestSample` and Kotest's `arbitrary` builder.
   It now names one function of this module, which takes the caller's type with its type arguments. Code compiled
@@ -138,6 +148,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   source when the `Arb` is created, as their KDoc said, instead of on the first sample. `rdgDoubleArb` rejects a
   range whose width is not finite, such as `rdgDoubleArb(0.0, Double.POSITIVE_INFINITY)`, when the `Arb` is
   created; it failed on the first sample with "bound must be greater than origin".
+- `checkAllWithRecipe` reports a generator that throws while a sample is drawn. Kotest lets such an exception pass
+  without its seed, and the helper added the recipe only to an `AssertionError`, so the failure had neither. It is
+  now rethrown as an `AssertionError` whose message names the exception, "Repeat this test by using seed …" with
+  the seed of Kotest's random source, and the recipe. A cancellation is rethrown as it is.
+- `checkAllWithRecipe` no longer needs a recipe to run. With a configuration that has none, such as one with an
+  override, the overload that takes a factory failed before sampling, and the overload that takes an `Arb` replaced
+  the property's failure with an `IllegalArgumentException` about the recipe. Both now run the property and report
+  its failure with "none:" and the reason in the recipe's place. The overload that takes a factory still rejects a
+  random source that a seed cannot replace before sampling.
 - `rdgReplayObjectArb` says why a root type fails that object generation cannot fill by itself, as `rdg<T>()` does:
   a generic root is read without its type arguments, and a `String`, a number, a collection, an array or an enum is
   not a class with properties.
