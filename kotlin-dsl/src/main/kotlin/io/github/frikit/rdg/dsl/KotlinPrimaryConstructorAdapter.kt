@@ -135,6 +135,7 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
                         "Kotlin non-null constructor parameter '$name' of ${context.type.name} resolved to null",
                     )
                 }
+                requireElements(context, parameter.type, value, "${context.path}.$name")
                 arguments[parameter] = mutableWhereDeclared(parameter.type, value)
             }
         // kotlin-reflect cannot call a value class's constructor with its default argument.
@@ -187,6 +188,52 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
                 )
             }
         return type.declaredMethods.single { method -> method.name == VALUE_CLASS_BOX }.invoke(null, wrapped)
+    }
+
+    /**
+     * Fails where [value] holds a `null` in a place that its Kotlin [type] declares not nullable: an element of
+     * a collection or an array, or a key or a value of a map, at any depth. The constructor would take such a
+     * value, since the JVM does not check type arguments, and the `null` would surface far from its cause. An
+     * element whose type is a type parameter may be bound to a nullable type, so it is not checked.
+     */
+    private fun requireElements(
+        context: ObjectConstructionContext<*>,
+        type: KType,
+        value: Any?,
+        path: String,
+    ) {
+        val arguments = type.arguments.map { projection -> projection.type }
+        val elements: List<Pair<KType?, Any?>> =
+            when {
+                value is Map<*, *> && arguments.size == 2 -> {
+                    value.entries.flatMap { entry -> listOf(arguments[0] to entry.key, arguments[1] to entry.value) }
+                }
+
+                value is Iterable<*> && arguments.size == 1 -> {
+                    value.map { element -> arguments[0] to element }
+                }
+
+                value is Array<*> && arguments.size == 1 -> {
+                    value.map { element -> arguments[0] to element }
+                }
+
+                else -> {
+                    return
+                }
+            }
+        val perEntry = if (value is Map<*, *>) 2 else 1
+        elements.forEachIndexed { index, (elementType, element) ->
+            val elementPath = "$path[${index / perEntry}]"
+            if (elementType == null) {
+                return@forEachIndexed
+            }
+            if (element == null && !elementType.isMarkedNullable && elementType.classifier !is KTypeParameter) {
+                throw IllegalStateException(
+                    "Kotlin non-null element '$elementPath' of ${context.type.name} resolved to null",
+                )
+            }
+            requireElements(context, elementType, element, elementPath)
+        }
     }
 
     /**

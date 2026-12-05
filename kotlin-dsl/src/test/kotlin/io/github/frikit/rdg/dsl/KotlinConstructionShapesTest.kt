@@ -151,6 +151,47 @@ class KotlinConstructionShapesTest :
                 nested.code.text.isBlank() shouldBe false
             }
         }
+
+        describe("elements that are not nullable") {
+
+            it("fails with the member path for a null in a list of a type that is not nullable") {
+                val failure =
+                    shouldThrow<ObjectGenerationException> {
+                        rdg<ElementHolder> { ruleForType<ElementItem?> { null } }
+                    }
+
+                failure.messages().joinToString("\n") shouldContain
+                    "Kotlin non-null element 'ElementHolder.items[0]' of ${ElementHolder::class.java.name} resolved " +
+                    "to null"
+            }
+
+            it("fails with the member path for a null value of a map and a null element of an array") {
+                val inMap =
+                    shouldThrow<ObjectGenerationException> {
+                        rdg<ElementMapHolder> { ruleForType<ElementItem?> { null } }
+                    }
+                val inArray =
+                    shouldThrow<ObjectGenerationException> {
+                        rdg<ElementArrayHolder> { ruleForType<ElementItem?> { null } }
+                    }
+
+                inMap.messages().joinToString("\n") shouldContain "Kotlin non-null element 'ElementMapHolder.byName["
+                inArray.messages().joinToString("\n") shouldContain
+                    "Kotlin non-null element 'ElementArrayHolder.rows[0][0]'"
+            }
+
+            it("accepts a null element where the element type is nullable or a type parameter") {
+                val nullable = rdg<NullableElementHolder> { ruleForType<ElementItem?> { null } }
+                val generic = rdg<GenericElementUser> { ruleForType<ElementItem?> { null } }
+
+                nullable.items.toSet() shouldBe setOf(null)
+                generic.box.items.toSet() shouldBe setOf(null)
+            }
+
+            it("accepts a list whose elements are all there") {
+                rdg<ElementHolder> { config { seed(7L) } }.items shouldNotBe emptyList<ElementItem>()
+            }
+        }
     })
 
 private fun Throwable.messages(): List<String?> = generateSequence(this) { it.cause }.map { it.message }.toList()
@@ -238,4 +279,32 @@ value class DoublyConstrainedCode(
 
 data class DoublyConstrainedHolder(
     val code: DoublyConstrainedCode,
+)
+
+data class ElementItem(
+    val id: Int,
+)
+
+data class ElementHolder(
+    val items: List<ElementItem>,
+)
+
+data class ElementMapHolder(
+    val byName: Map<String, ElementItem>,
+)
+
+data class ElementArrayHolder(
+    val rows: Array<List<ElementItem>>,
+)
+
+data class NullableElementHolder(
+    val items: List<ElementItem?>,
+)
+
+data class GenericElements<T>(
+    val items: List<T>,
+)
+
+data class GenericElementUser(
+    val box: GenericElements<ElementItem?>,
 )

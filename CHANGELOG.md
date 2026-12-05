@@ -111,6 +111,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   seed do not change. A property that core fills as a field, such as `var tags = mutableListOf<String>()` in a
   class body or any property of a class with only `var` properties and no default, still holds core's unmodifiable
   `List` or `Map`.
+- A `null` in a collection, an array or a map whose Kotlin element type is not nullable no longer reaches the
+  constructor. Core gives `null` where a type refers to itself, so `data class Node(val children: List<Node>)` was
+  generated with `children = [null]`, which failed later, far from its cause. Generation now fails with "Kotlin
+  non-null element 'Node.children[0]' of … resolved to null", as it already did for a parameter that is not
+  nullable. Until core stops giving `null` there, declare the element type nullable or register a rule for the
+  property.
 - An `object` or a companion object that a private class declares, such as a private `data object` of a sealed
   class, failed with "Could not construct type"; generation returns its instance.
 - A class with a `val` and only secondary constructors failed with the advice to add
