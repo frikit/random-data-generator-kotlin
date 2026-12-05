@@ -195,7 +195,9 @@ are part of its API.
   that seed and the recipe. An `AssertionError` from the `Arb` is told from Kotest's report of a failed property
   by being the object that the `Arb` threw. It
   does not set a seed of its own, which Kotest's `failOnSeed` and its file of failed seeds would see. A
-  cancellation is rethrown as it is. Where the configuration has no recipe, the failure says why in the recipe's
+  cancellation that the `Arb` throws is rethrown as it is. One inside the property never reaches the helper as
+  such: Kotest turns it into its report of a failed property, as in `checkAll`, which the helper passes on with
+  the recipe. Where the configuration has no recipe, the failure says why in the recipe's
   place.
 
 A sample needs only the configuration's seed, so the `Arb`s sample any configuration whose random source a seed

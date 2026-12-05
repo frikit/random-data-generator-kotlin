@@ -174,7 +174,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   without its seed, and the helper added the recipe only to an `AssertionError`, so the failure had neither. It is
   now rethrown as an `AssertionError` whose message names the exception, "Repeat this test by using seed …" with
   the seed of Kotest's random source, and the recipe. An `AssertionError` that a generator throws is reported the
-  same way, since it has no seed report of Kotest's either. A cancellation is rethrown as it is.
+  same way, since it has no seed report of Kotest's either. A cancellation that a generator throws while a sample
+  is drawn is rethrown as it is; one inside the property is reported by Kotest as a failed property, as in
+  `checkAll`, and gets the recipe like any other.
 - `checkAllWithRecipe` no longer needs a recipe to run. With a configuration that has none, such as one with an
   override, the overload that takes a factory failed before sampling, and the overload that takes an `Arb` replaced
   the property's failure with an `IllegalArgumentException` about the recipe. Both now run the property and report

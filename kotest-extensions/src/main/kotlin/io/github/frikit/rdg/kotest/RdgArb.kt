@@ -269,7 +269,9 @@ public fun rdgKotestRecipe(config: GeneratorConfig = GeneratorConfig.defaults())
  * A failed assertion is rethrown as an [AssertionError] whose message is Kotest's, then the recipe. A generator
  * that throws while a sample is drawn stops Kotest before it reports its seed; that failure is rethrown as an
  * [AssertionError] too, with the exception, the Kotest seed and the recipe in its message and the exception as its
- * cause. A cancellation is rethrown as it is.
+ * cause. A cancellation that a generator throws while a sample is drawn is rethrown as it is. A cancellation
+ * inside the property is Kotest's to handle, as in `checkAll`: Kotest reports it as a failed property, and that
+ * report is rethrown with the recipe like any other.
  *
  * The recipe's clock is read from [config] when the failure is reported, which the appended
  * header states. For temporal replay prefer the `checkAllWithRecipe(config, arbFactory)` overload,

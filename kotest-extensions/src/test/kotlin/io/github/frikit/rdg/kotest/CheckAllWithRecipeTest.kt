@@ -102,6 +102,23 @@ class CheckAllWithRecipeTest :
                 fromHelper.message shouldContain (fromKotest.message ?: "no message")
             }
 
+            it("reports a cancellation inside the property as Kotest's checkAll does, with the recipe") {
+                val cancellation = CancellationException("stopped")
+                val seeded = PropTestConfig(seed = 77L)
+
+                val fromKotest =
+                    shouldThrow<AssertionError> { checkAll(seeded, rdgIntArb(0, 10)) { throw cancellation } }
+                val fromHelper =
+                    shouldThrow<AssertionError> {
+                        checkAllWithRecipe(config, rdgIntArb(0, 10), seeded) { throw cancellation }
+                    }
+
+                fromKotest.message shouldContain "Property failed after 1 attempts"
+                fromHelper.message shouldContain (fromKotest.message ?: "no message")
+                fromHelper.message shouldContain "format=rdg-recipe"
+                generateSequence<Throwable>(fromHelper) { it.cause }.any { it === cancellation } shouldBe true
+            }
+
             it("still takes a lambda of the value alone") {
                 val context = checkAllWithRecipe(config, rdgIntArb(0, 10)) { value -> (value in 0..9) shouldBe true }
 
@@ -154,7 +171,7 @@ class CheckAllWithRecipeTest :
                 }
             }
 
-            it("leaves a cancellation as it is") {
+            it("leaves a cancellation that the generator throws as it is") {
                 val cancellation = CancellationException("stopped")
                 val arb = rdgArb<Int>(config) { _ -> Generator { throw cancellation } }
 
