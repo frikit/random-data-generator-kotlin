@@ -16,6 +16,7 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
+import java.util.LinkedList
 
 /**
  * Shapes of Kotlin classes that the construction adapter builds, and what it does with the values that it passes
@@ -141,6 +142,35 @@ class KotlinConstructionShapesTest :
                     (nested.rows as MutableList<MutableList<Int>>).add(mutableListOf())
                 }
                 nested.maybe shouldBe null
+            }
+
+            it("passes the collection that a rule gives as the rule gave it") {
+                val rows = LinkedList(listOf(mutableListOf("one")))
+                val names = mutableListOf("a")
+
+                val concrete = rdg<ConcreteRows> { rule(ConcreteRows::rows) { rows } }
+                val bag = rdg<MutableBag> { rule(MutableBag::list) { names } }
+                val typed = rdg<MutableBag> { ruleForType<MutableList<String>> { names } }
+
+                concrete.rows shouldBeSameInstanceAs rows
+                concrete.rows shouldBe listOf(listOf("one"))
+                bag.list shouldBeSameInstanceAs names
+                typed.list shouldBeSameInstanceAs names
+            }
+
+            it("leaves a parameter declared as a collection class with what core gave it") {
+                val generated =
+                    rdg<ConcreteGenerated> {
+                        config {
+                            seed(7L)
+                            collectionSize(2, 2)
+                        }
+                    }
+
+                generated.rows.map { row -> row.size } shouldBe listOf(2, 2)
+                generated.names.size shouldBe 2
+                generated.rows.add(mutableListOf("added"))
+                generated.names.add("added")
             }
 
             it("leaves a read-only collection as core returned it") {
@@ -299,6 +329,15 @@ data class NestedMutableBag(
     val rows: List<MutableList<Int>>,
     val byName: Map<String, MutableSet<String>>,
     val maybe: MutableList<String>? = null,
+)
+
+data class ConcreteRows(
+    val rows: LinkedList<MutableList<String>>,
+)
+
+data class ConcreteGenerated(
+    val rows: ArrayList<MutableList<String>>,
+    val names: LinkedList<String>,
 )
 
 @JvmInline

@@ -136,7 +136,13 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
                     )
                 }
                 requireElements(context, parameter.type, value, "${context.path}.$name")
-                arguments[parameter] = mutableWhereDeclared(parameter.type, value)
+                // What a rule gives is the caller's own object, and the constructor gets that object.
+                arguments[parameter] =
+                    if (context.hasExplicitOverride(name, rawType)) {
+                        value
+                    } else {
+                        mutableWhereDeclared(parameter.type, value)
+                    }
             }
         // kotlin-reflect cannot call a value class's constructor with its default argument.
         return if (kotlinType.isValue && arguments.isEmpty()) {
@@ -257,7 +263,9 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
      * [value] with a mutable collection wherever its Kotlin [type] declares one: the object engine gives a
      * `List` and a `Map` that cannot change, which a `MutableList` or a `MutableMap` property must not hold.
      * The copy keeps the elements and their order. Collections inside a read-only collection are replaced in
-     * a copy of it, and a value whose type declares no mutable collection is returned as it is.
+     * a copy of it, and a value whose type declares no mutable collection is returned as it is. So is a value
+     * whose declared type is a class, such as `ArrayList` or `LinkedList`, with the collections inside it: the
+     * parameter takes only that class, which a copy is not.
      */
     private fun mutableWhereDeclared(
         type: KType?,
@@ -266,9 +274,19 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
         if (type == null || !declaresMutableCollection(type)) {
             return value
         }
-        val arguments = type.arguments.map { projection -> projection.type }
+        val arguments = elementTypes(type) ?: return value
         val mutable = isMutableCollection(type)
-        return when {
+        val copy = mutableCopy(arguments, mutable, value)
+        return if (type.jvmErasure.java.isInstance(copy)) copy else value
+    }
+
+    /** The copy of [value] that [mutableWhereDeclared] gives for a declared interface, or [value] itself. */
+    private fun mutableCopy(
+        arguments: List<KType?>,
+        mutable: Boolean,
+        value: Any?,
+    ): Any? =
+        when {
             value is Map<*, *> && arguments.size == 2 -> {
                 val entries =
                     value.entries.associateTo(LinkedHashMap()) { entry ->
@@ -291,7 +309,6 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
                 value
             }
         }
-    }
 
     private fun declaresMutableCollection(type: KType?): Boolean =
         type != null &&

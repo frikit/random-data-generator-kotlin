@@ -131,7 +131,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   or a map that cannot change, so the first `add` or `put` threw `UnsupportedOperationException`. A class that the
   construction adapter builds, which is one with a `val`, a default parameter or a value-class parameter, now gets
   an `ArrayList`, a `LinkedHashSet` or a `LinkedHashMap` with the same elements in the same order; the values of a
-  seed do not change. A property that core fills as a field, such as `var tags = mutableListOf<String>()` in a
+  seed do not change. A collection that a rule gives for the parameter is passed as the rule gave it. A parameter
+  declared as a collection class, such as `ArrayList<MutableList<String>>`, keeps what core gave, with the lists
+  inside it as they were. A property that core fills as a field, such as `var tags = mutableListOf<String>()` in a
   class body or any property of a class with only `var` properties and no default, still holds core's unmodifiable
   `List` or `Map`.
 - A root type that object generation cannot fill by itself fails with the reason. `rdg<Box<String>>()` failed with
