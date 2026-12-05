@@ -58,6 +58,10 @@ class KotlinConstructionShapesTest :
                 rdg<DefaultedCount>() shouldBe DefaultedCount(3)
             }
 
+            it("keeps the default of the primary constructor where a secondary one has a default too") {
+                rdg<TwiceDefaulted>() shouldBe TwiceDefaulted(123)
+            }
+
             it("lets a rule replace the default of a value class") {
                 rdg<DefaultedCode> { rule("text") { "ruled" } } shouldBe DefaultedCode("ruled")
             }
@@ -345,6 +349,13 @@ data class DefaultedCodes(
 value class DefaultedCount(
     val count: Int = 3,
 )
+
+@JvmInline
+value class TwiceDefaulted(
+    val count: Int = 123,
+) {
+    constructor(text: String = "other") : this(text.length)
+}
 
 private sealed class HiddenSignal {
     private data object Stop : HiddenSignal()

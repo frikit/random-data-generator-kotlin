@@ -124,7 +124,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `exclude` of a required parameter that is not nullable fails when the generator is built.
 - A value class whose parameter has a default, such as `value class Code(val text: String = "none")`, failed with
   "This callable does not support a default call" when it was generated itself, as in `rdg<Code>()`, or as an
-  element of a collection. It keeps its default there, and its `init` block runs.
+  element of a collection. It keeps its default there, and its `init` block runs, also where a secondary
+  constructor has a default too and where the value class is private.
+- A rule that gives a private value class for a property that core fills as a field failed with
+  `IllegalAccessException`; the DSL now takes the wrapped value out of it as it does for a public one.
 - A value class as a constructor parameter lost constraints of the property it wraps: with `@param:NotBlank
   @field:Size(min = 3, max = 3) val text: String` only the parameter's constraint counted, and a constraint on the
   getter (`@get:Size`) never did, while the same value class generated itself met them all. The constraints of the

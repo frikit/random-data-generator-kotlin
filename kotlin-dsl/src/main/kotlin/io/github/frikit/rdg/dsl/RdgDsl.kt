@@ -403,7 +403,10 @@ public class RdgBuilder<T : Any>
             while (fitted != null && !valueType.isInstance(fitted) &&
                 fitted.javaClass.isAnnotationPresent(JvmInline::class.java)
             ) {
-                fitted = fitted.javaClass.getDeclaredMethod(VALUE_CLASS_UNBOX).invoke(fitted)
+                // Opened, as the function of a private value class is closed to this class.
+                val unbox = fitted.javaClass.getDeclaredMethod(VALUE_CLASS_UNBOX)
+                unbox.isAccessible = true
+                fitted = unbox.invoke(fitted)
             }
             if (fitted != null && !valueType.isInstance(fitted)) {
                 throw IllegalStateException(

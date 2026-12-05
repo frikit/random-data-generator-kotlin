@@ -166,18 +166,29 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
 
     /**
      * A value class built with the default of its parameter, through the static functions that Kotlin compiles
-     * into the class: the one that fills the default in and runs the `init` block, then the one that boxes.
+     * into the class: the one that fills the default in and runs the `init` block, then the one that boxes. A
+     * secondary constructor with a default has such a function of the same name, so the primary constructor's is
+     * found by its parameters: the wrapped value, the mask of the defaults and a marker. Both are opened, as
+     * the functions of a private class are closed to this one.
      */
     private fun valueClassDefault(type: Class<*>): Any {
-        val withDefault = type.declaredMethods.single { method -> method.name == VALUE_CLASS_DEFAULT }
+        val box = type.declaredMethods.single { method -> method.name == VALUE_CLASS_BOX }
+        val wrapped = box.parameterTypes.single()
+        val withDefault =
+            type.declaredMethods.single { method ->
+                method.name == VALUE_CLASS_DEFAULT &&
+                    method.parameterTypes.dropLast(1) == listOf(wrapped, Int::class.javaPrimitiveType)
+            }
+        box.isAccessible = true
+        withDefault.isAccessible = true
         val unset =
             java.lang.reflect.Array
                 .get(
                     java.lang.reflect.Array
-                        .newInstance(withDefault.parameterTypes.first(), 1),
+                        .newInstance(wrapped, 1),
                     0,
                 )
-        val wrapped =
+        val built =
             try {
                 withDefault.invoke(null, unset, 1, null)
             } catch (rejected: InvocationTargetException) {
@@ -186,7 +197,7 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
                     rejected.targetException,
                 )
             }
-        return type.declaredMethods.single { method -> method.name == VALUE_CLASS_BOX }.invoke(null, wrapped)
+        return box.invoke(null, built)
     }
 
     /**
