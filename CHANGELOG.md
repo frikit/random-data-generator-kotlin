@@ -54,7 +54,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   an object was generated, or put the wrong element into the collection; they no longer compile.
 
 - The modules build against random-data-generator-core at commit `8b5f659f4bf7` (`1.0.0-dev.8b5f659f4bf7`), and the
-  examples against random-data-generator-java at `b992309d4b32`, which pins the same core. The new core changes
+  examples against random-data-generator-java at `d605dd8dbe68`, which pins the same core. The new core changes
   generated objects before 1.0.0, and the
   [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md) lists each change.
   What a user of these modules notices:
