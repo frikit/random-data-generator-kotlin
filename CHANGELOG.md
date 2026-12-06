@@ -64,7 +64,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - A `List`, `Map` or `Set` member that core generates is an `ArrayList`, a `LinkedHashMap` or a `LinkedHashSet`
     that can change, where a `List` and a `Map` were unmodifiable.
   - A class that holds itself, such as `data class Node(val children: List<Node>)`, gets an empty collection where
-    the type repeats, where core gave a `null` element.
+    the type repeats, where core gave a `null` element. A reference to a type that is already being built is
+    `null`: where the Kotlin parameter is not nullable, as in `data class Next(val next: Next)`, generation fails
+    with "Kotlin non-null constructor parameter 'next' of … resolved to null".
+  - With `objectNullProbability` above zero, a member with a semantic name, such as `street`, `city` or `email`,
+    can be `null` too. A non-null constructor parameter of such a name now fails with "Kotlin non-null
+    constructor parameter 'street' of … resolved to null", as one of any other name already did, and a non-null
+    `var` of such a name that core fills as a field holds `null` without a failure. Core cannot see that a Kotlin
+    type is not nullable; give such a property a rule, or keep the null probability at zero.
   - A `LocalDate`, `Year` or `YearMonth` under `@Past`, `@Future` and their `OrPresent` forms spreads over ten
     years, a bounded `BigDecimal` keeps the scale of its bounds, and emails and company domains derived from names
     are romanized.
