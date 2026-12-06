@@ -6,6 +6,7 @@
 package io.github.frikit.rdg.kotest
 
 import io.github.frikit.rdg.generator.GeneratorConfig
+import io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
 import io.github.frikit.rdg.generator.user.EmailGenerator
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
@@ -14,6 +15,7 @@ import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.property.Arb
 import io.kotest.property.RandomSource
 import io.kotest.property.arbitrary.take
@@ -100,34 +102,76 @@ class RdgArbTest :
 
         describe("rdgReplayObjectArb") {
 
-            it("generates random instances of a data class") {
-                val arb = rdgReplayObjectArb<SamplePojo>()
-                val samples = arb.take(20).toList()
+            it("generates the properties of a class that its class does not initialize") {
+                val samples = rdgReplayObjectArb<UninitializedPojo>().take(20, RandomSource.seeded(1L)).toList()
+
                 samples shouldHaveSize 20
-                samples.forEach {
-                    it.name shouldNotBe null
-                }
+                samples.forEach { sample -> sample.name.isNullOrEmpty() shouldBe false }
+                samples.map { sample -> sample.name }.toSet().size shouldBe 20
             }
 
-            it("respects GeneratorConfig") {
+            it("keeps a property's initializer with the default configuration") {
+                val samples = rdgReplayObjectArb<SamplePojo>().take(20, RandomSource.seeded(1L)).toList()
+
+                samples.map { sample -> sample.name }.toSet() shouldBe setOf("")
+                samples.map { sample -> sample.age }.toSet().size shouldBeGreaterThan 1
+            }
+
+            it("replaces a property's initializer with a configuration that overrides default initialization") {
                 val config =
                     GeneratorConfig
                         .builder()
                         .seed(42L)
+                        .objectOverrideDefaultInitialization(true)
                         .build()
-                val arb = rdgReplayObjectArb<SamplePojo>(config)
-                val samples = arb.take(10).toList()
-                samples shouldHaveSize 10
-                samples.forEach {
-                    it.name shouldNotBe null
-                }
+
+                val samples = rdgReplayObjectArb<SamplePojo>(config).take(10, RandomSource.seeded(1L)).toList()
+
+                samples.forEach { sample -> sample.name.isEmpty() shouldBe false }
             }
 
             it("works with checkAll") {
-                val arb = rdgReplayObjectArb<SamplePojo>()
+                val arb = rdgReplayObjectArb<UninitializedPojo>()
                 checkAll(20, arb) { pojo ->
-                    pojo shouldNotBe null
-                    pojo.name shouldNotBe null
+                    pojo.name.isNullOrEmpty() shouldBe false
+                }
+            }
+
+            it("names the module that builds an immutable Kotlin class when it is not on the classpath") {
+                val failure =
+                    shouldThrow<ObjectGenerationException> {
+                        rdgReplayObjectArb<ImmutableSample>().sample(RandomSource.seeded(1L))
+                    }
+
+                failure.messages().joinToString("\n") shouldContain "random-data-generator-kotlin-dsl"
+            }
+
+            it("says why a generic root fails: its type arguments do not reach object generation") {
+                val failure =
+                    shouldThrow<ObjectGenerationException> {
+                        rdgReplayObjectArb<GenericSample<String>>().sample(RandomSource.seeded(1L))
+                    }
+
+                failure.message shouldContain "(declared type T, depth 0)"
+                failure.message shouldContain
+                    "without the type arguments of ${GenericSample::class.java.name}<kotlin.String>"
+                failure.cause.shouldBeInstanceOf<ObjectGenerationException>()
+            }
+
+            it("says why a root that is not a class with properties fails") {
+                val failures =
+                    listOf(
+                        shouldThrow<ObjectGenerationException> {
+                            rdgReplayObjectArb<String>().sample(RandomSource.seeded(1L))
+                        } to "kotlin.String",
+                        shouldThrow<ObjectGenerationException> {
+                            rdgReplayObjectArb<SampleColor>().sample(RandomSource.seeded(1L))
+                        } to SampleColor::class.java.name,
+                    )
+
+                failures.forEach { (failure, type) ->
+                    failure.message shouldContain
+                        "$type is not a class with properties to fill, which is what rdgReplayObjectArb samples"
                 }
             }
         }
@@ -180,16 +224,33 @@ class RdgArbTest :
             it("rdgObjectArb rejects a caller-owned random source") {
                 val config = GeneratorConfig.builder().random(Random(42L)).build()
 
-                shouldThrow<IllegalArgumentException> {
-                    rdgReplayObjectArb<SamplePojo>(config).sample(RandomSource.seeded(1L))
-                }
+                shouldThrow<IllegalArgumentException> { rdgReplayObjectArb<SamplePojo>(config) }
             }
         }
     })
 
-/** Simple POJO for ObjectGenerator-based tests. */
+private fun Throwable.messages(): List<String?> = generateSequence(this) { it.cause }.map { it.message }.toList()
+
+/** A class whose properties have initializers, which the default configuration keeps. */
 class SamplePojo {
     var name: String = ""
     var age: Int = 0
     var email: String = ""
 }
+
+/** A class whose reference property has no value of its own, which every configuration generates. */
+class UninitializedPojo {
+    var name: String? = null
+    var age: Int = 0
+}
+
+data class ImmutableSample(
+    val name: String,
+)
+
+class GenericSample<T> {
+    var value: T? = null
+    var label: String? = null
+}
+
+enum class SampleColor { RED, GREEN }

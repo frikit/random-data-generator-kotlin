@@ -5,6 +5,7 @@
  */
 package io.github.frikit.rdg.dsl
 
+import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
@@ -92,6 +93,67 @@ class DslRuleScopeTest :
                 failure.message shouldContain "no backing field"
             }
 
+            it("rejects a rule on a val that the class body initializes") {
+                val failure =
+                    shouldThrow<IllegalArgumentException> {
+                        rdgGenerator<OrderLine> { rule(OrderLine::total) { 5 } }
+                    }
+                failure.message shouldContain "total"
+                failure.message shouldContain "not a primary-constructor parameter"
+            }
+
+            it("rejects a rule on an inherited val that the superclass initializes") {
+                val failure =
+                    shouldThrow<IllegalArgumentException> {
+                        rdgGenerator<StampedNote> { rule(StampedNote::origin) { "ruled" } }
+                    }
+                failure.message shouldContain "origin"
+                failure.message shouldContain "not a primary-constructor parameter"
+            }
+
+            it("still applies a rule to a val that is a constructor parameter beside one that is not") {
+                val line = rdg<OrderLine> { rule(OrderLine::qty) { 3 } }
+
+                line.qty shouldBe 3
+                line.total shouldBe 3 * line.price
+            }
+
+            it("still applies a rule to a component of a Java record, whose fields are final too") {
+                val label = rdg<JavaLabel> { rule("text") { "ruled" } }
+
+                label.text() shouldBe "ruled"
+            }
+
+            it("applies a rule that gives a value class to a property that is filled after construction") {
+                val account =
+                    rdg<KMutableAccount> {
+                        rule(KMutableAccount::id) { KUserId("ruled") }
+                        rule(KMutableAccount::savings) { KCents(5L) }
+                    }
+                val model = rdg<KModel> { rule(KModel::id) { KUserId("ruled") } }
+                val byName = rdg<KModel> { rule("id") { "wrapped" } }
+
+                account.id shouldBe KUserId("ruled")
+                account.savings shouldBe KCents(5L)
+                model.id shouldBe KUserId("ruled")
+                byName.id shouldBe KUserId("wrapped")
+            }
+
+            it("leaves the exclusion of a required parameter to core where core builds the class") {
+                shouldNotThrowAny { rdg<VarOnlyHolder> { exclude(VarOnlyHolder::name) } }
+            }
+
+            it("treats the primitive and the wrapper form of a type rule as one rule") {
+                val failure =
+                    shouldThrow<IllegalArgumentException> {
+                        rdgGenerator<OrderLine> {
+                            ruleForType<Int> { 1 }
+                            ruleForType(Int::class.javaPrimitiveType!!) { 2 }
+                        }
+                    }
+                failure.message shouldContain "Duplicate type rule"
+            }
+
             it("still accepts rules on primary-constructor parameters without a property") {
                 val badge =
                     rdg<Badge> {
@@ -134,4 +196,24 @@ class Badge(
     owner: String,
 ) {
     val label: String = owner.uppercase()
+}
+
+data class OrderLine(
+    val qty: Int,
+    val price: Int,
+) {
+    val total = qty * price
+}
+
+/** A class without a `val`, which core builds through its one constructor, not the Kotlin adapter. */
+class VarOnlyHolder(
+    var name: String,
+)
+
+open class Stamped {
+    val origin: String = "initial"
+}
+
+class StampedNote : Stamped() {
+    var text: String = ""
 }

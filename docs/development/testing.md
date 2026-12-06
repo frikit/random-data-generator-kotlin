@@ -51,16 +51,22 @@ each failure against core's changelog:
 
 | Pattern | Example | Use it when |
 | --- | --- | --- |
+| Pinned literal values | `SeededValuesPinTest`, `SeededSamplesPinTest` | You touch how a seed, a sample seed or a construction is decided: the values a seed gives must stay as they are. |
 | Equivalence with core | `RdgDslTest` | You touch `RdgBuilder` or `ConfigScope`: the DSL must give what core gives for the same configuration. |
+| Clock and base configuration | `ClockAndBaseConfigTest` | You touch `ConfigScope.clock`, `RdgBuilder.config(base)` or `rdgConfig(base)`: a seed and a fixed clock give the same values in any time zone. |
 | One rule, other values unchanged | `IndependentStreamsDslTest` | You touch how rules or exclusions reach core. |
+| Root types | `RootTypeTest` | You touch the reified entry points or what a generic root, or one that is not a class with properties, does. |
 | Construction contract | `KotlinConstructorContractTest`, `KotlinImmutableObjectGenerationTest`, `DataClassExclusionTest` | You touch which parameters the adapter generates, keeps at their default or leaves `null`. |
 | Value classes and sealed types | `KotlinValueClassTest`, `KotlinSealedTypeTest` | You touch boxing, type arguments, or the choice of a subclass. |
 | Annotations through the adapter | `KotlinCoreAnnotationTest` | You touch where the adapter reads a parameter's annotations. |
 | Nullness of core's API from Kotlin | `NullableCompositionKotlinTest` | You rely on a core API that passes `null` through; the class compiles only while core's JSpecify annotations allow it. |
 | Rule targets | `DslRuleScopeTest` | You touch how a rule or exclusion name is resolved. |
+| Rule values | `RuleTypingTest`, `RuleRandomSourceTest` | You touch a rule's signature, the check of its value, or `RuleScope`. |
 | Java types from Kotlin types | `KotlinJavaTypesTest` | You touch `KotlinJavaTypes`. |
 | Generation report | `KotlinGenerationReportTest` | You touch what the report sees from the DSL. |
 | Replay | `RdgArbReplayTest`, `ClockSnapshotArbTest` | You touch how a sample is seeded, the recipe, or `checkAllWithRecipe`. |
+| Property context and failures of `checkAllWithRecipe` | `CheckAllWithRecipeTest` | You touch its signature, what it rethrows, or what it reports without a recipe. |
+| Configurations the `Arb`s sample | `SampleConfigurationTest` | You touch which configurations `rdgArb` and `rdgReplayObjectArb` accept, or when they reject one. |
 | Ranges, edge cases and shrinking | `RdgShrinkingArbTest` | You touch `rdgIntArb`, `rdgLongArb`, `rdgDoubleArb` or `rdgPickArb`. |
 | Property test of a core contract | `RegexGeneratorPropertyTest` | You check a generator's contract over many seeds with Kotest. |
 

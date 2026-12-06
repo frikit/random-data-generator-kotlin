@@ -93,9 +93,23 @@ val user = rdg<User> {
 val users = rdgList<User>(10) { config { seed(42L) } }
 ```
 
-Without `seed(...)` every run gives other values. `ruleForType<T> { }` gives every value of a type, `exclude`
-leaves a property out, and `rdgGenerator<T> { }` returns a reusable generator. `rdgConfig { }` builds a
-`GeneratorConfig` with the same settings.
+Without `seed(...)` every run gives other values. A rule for a property reference is typed by the property, so
+`rule(User::age) { "text" }` does not compile, and a rule's lambda can draw from `random`, its own source that
+follows the seed: `rule(User::age) { random.nextInt(18, 65) }`. `ruleForType<T> { }` gives every value of a type,
+`exclude` leaves a property out, and `rdgGenerator<T> { }` returns a reusable generator. `rdgConfig { }` builds a
+`GeneratorConfig` with the same settings, and `config(base)` starts from a `GeneratorConfig` built elsewhere.
+
+A value that is relative to the present, such as a `birthDate` or a `createdAt`, follows the clock as well as the
+seed. Fix the clock to get the same values on any day and in any time zone:
+
+```kotlin
+val user = rdg<User> {
+    config {
+        seed(42L)
+        clock(Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC))
+    }
+}
+```
 
 With the module on the classpath, core's object generation builds a Kotlin class through its primary constructor,
 keeps parameter defaults, boxes `@JvmInline` value classes through their constructor, so their `init` block runs, and
@@ -119,9 +133,22 @@ checkAllWithRecipe(config, { session -> rdgArb(session) { sample -> EmailGenerat
 ```
 
 Each sample gets its own configuration, seeded from the configuration's seed and Kotest's random source, so the
-Kotest seed that a failure prints replays it. `checkAllWithRecipe` adds the configuration's recipe to the failure
-message. `rdgReplayObjectArb<T>()` samples objects, and `rdgIntArb`, `rdgLongArb`, `rdgDoubleArb` and `rdgPickArb`
+Kotest seed that a failure prints replays it. That holds for what the library draws: the generator of an override
+is the same object in every sample, so one that keeps state, such as a counter, replays only when the test builds
+it again in the state it started from. `checkAllWithRecipe` adds the configuration's recipe to the failure
+message, also when a generator throws while a sample is drawn, which Kotest alone reports without its seed. It
+takes Kotest's `PropTestConfig` and runs the property in Kotest's `PropertyContext`, as `checkAll` does, so
+`collect` and `classify` work in it and `PropTestConfig(seed = …)` replays a failure. `rdgReplayObjectArb<T>()` samples objects, and `rdgIntArb`, `rdgLongArb`, `rdgDoubleArb` and `rdgPickArb`
 shrink within their range.
+
+`rdgReplayObjectArb<T>()` gives what core's object generation gives, which differs from `rdg<T>()` in two ways:
+
+- A data class or another immutable Kotlin class is built by the construction adapter in
+  `random-data-generator-kotlin-dsl`. The Kotest module does not bring that module, so add both to sample such a
+  class.
+- With the default configuration a property keeps the value that its class initializes it with, so
+  `var name: String = ""` stays `""`. Pass a configuration built with `objectOverrideDefaultInitialization(true)` to
+  generate such properties, as the DSL does.
 
 ## Build and verify locally
 

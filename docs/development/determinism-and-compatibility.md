@@ -11,7 +11,9 @@ how changes break it by accident, and what to do when a change is meant to alter
 
 - **Seeded output.** With the same core, the same seed, `ConfigScope` settings and rules give `rdg<T>()`,
   `rdgList` and `rdgGenerator` the same values, and the same Kotest seed and configuration give every `Arb` of
-  kotest-extensions the same samples. A minor or patch release of these modules keeps that, so a seeded test changes
+  kotest-extensions the same samples. The clock is one of those settings: a value that is relative to the present
+  repeats on another day or in another time zone only with a fixed clock, which `ConfigScope.clock` sets;
+  `ClockAndBaseConfigTest` pins such values. A minor or patch release of these modules keeps that, so a seeded test changes
   values only when it moves to a core release that changes them. Core's own promise is in its
   [determinism guide](https://github.com/frikit/random-data-generator-core/blob/main/docs/development/determinism-and-compatibility.md).
 - **Replay.** The recipe that `rdgKotestRecipe` returns and `checkAllWithRecipe` prints is core's recipe format; with
@@ -24,10 +26,17 @@ how changes break it by accident, and what to do when a change is meant to alter
 ## How the DSL builds its configuration
 
 `RdgBuilder` starts from `GeneratorConfig.builder().objectOverrideDefaultInitialization(true)`. The calls in the
-caller's `config { }` blocks go to that builder in the order they are made. `build()` then adds each field rule with
+caller's `config { }` blocks go to that builder in the order they are made. `config(base)` replaces the builder
+with `base.toBuilder().objectOverrideDefaultInitialization(true)`, so the settings made before it are gone and
+those of its block and of later `config { }` blocks follow the base's. `build()` then adds each field rule with
 `objectOverride(owner, name, generator)`, each exclusion with `objectExclude`, and each type rule with
 `objectOverride(type, generator)`, once more for the primitive or wrapper counterpart, and creates
 `ObjectGenerator(type, config)`. Without `seed(...)` the configuration is unseeded, and each run gives other values.
+
+A rule's lambda can draw from `RuleScope.random`. Each rule has one such source for each built generator, created
+on first use as `config.forChildStream(name).createRandom()`, where `name` is `kotlin-dsl.rule.field.<field name>`
+for a field rule and `kotlin-dsl.rule.type.<class name>` for a type rule. So a seed repeats the sequence of values
+that a rule draws, and a rule's draws change no other value. A rule that does not touch `random` creates no source.
 
 `KotlinPrimaryConstructorAdapter` decides, in `supports`, whether core builds a Kotlin class through its primary
 constructor or fills it field by field, and, in `construct`, which parameters are generated and which keep their
@@ -39,7 +48,8 @@ rule for one member leaves the others' values alone.
 Every sample of `rdgArb` and `rdgReplayObjectArb` draws one `Long` from Kotest's `RandomSource` and derives a child
 seed with core's `GenerationRecipe.deriveChildSeed(parent, "kotest|source=<Kotest seed>|draw=<draw>")`. The parent
 is the configuration's numeric seed, the derived one for a text seed, or `0` when the configuration is unseeded. The
-sample's configuration is the caller's with that child seed. `rdgIntArb`, `rdgLongArb`, `rdgDoubleArb` and
+sample's configuration is the caller's with that child seed, and no other setting takes part: a configuration with
+an override takes the sample seeds of the same configuration without it, which `SampleConfigurationTest` checks. `rdgIntArb`, `rdgLongArb`, `rdgDoubleArb` and
 `rdgPickArb` do the same with parent `0`, build a configuration that sets only that seed, and call core's
 `IntGenerator`, `LongGenerator`, `DoubleGenerator` or `PickGenerator` with it.
 
@@ -51,6 +61,8 @@ Everything above decides values. The usual causes:
   more than its core counterpart, changes the values of every user who did not ask for it.
 - **A different seed call.** Deriving a text seed by hand instead of passing it to `seed(String)`, or turning a
   numeric seed into a string, changes every value.
+- **A different rule stream.** Another child stream name for `RuleScope.random`, or a source that is created anew
+  for each object, changes the values of every rule that draws from it.
 - **A different sample seed.** Another label for `deriveChildSeed`, another parent for an unseeded configuration, or
   one more or one fewer draw from Kotest's `RandomSource` per sample changes every sample.
 - **A different construction.** A class that `supports` now claims or no longer claims, an optional parameter that
@@ -62,16 +74,21 @@ Everything above decides values. The usual causes:
 
 1. **Before you edit,** find the tests that compare with core or replay. `RdgDslTest` checks that `rdg<T>()` and
    `ObjectGenerator` with the same seed and `objectOverrideDefaultInitialization(true)` give the same object.
-   `IndependentStreamsDslTest` checks that a rule for one property leaves the other seeded properties as they were.
+   `IndependentStreamsDslTest` checks that a rule for one property leaves the other seeded properties as they were,
+   and `RuleRandomSourceTest` pins the values that a seed gives a rule's own random source.
    `KotlinSealedTypeTest` and `KotlinValueClassTest` check that a seed repeats the same objects, and
    `KotlinGenerationReportTest` that a report listener changes no value. `RdgArbReplayTest` checks the configured
    seed, the seed-`0` stream of an unseeded configuration, replay from the recipe and from a pinned Kotest seed;
    `RdgShrinkingArbTest` replays each range `Arb` from the same Kotest seed, serially and in parallel.
-2. **These tests compare runs; none pins literal values.** If you touch how a seed or a construction is decided, add
-   a pin test first, on the unchanged code: record a few values for two or three seeds and assert them exactly. See
-   it pass before you make the change; it then shows that the values held.
+2. **Those tests compare runs. Two pin literal values:** `SeededValuesPinTest` pins one object of each construction
+   path of `rdg<T>()` (a data class, a value class, a sealed type and a class filled field by field), and
+   `SeededSamplesPinTest` pins samples of every `Arb` for a fixed Kotest seed. If you touch how a seed or a
+   construction is decided for a case they do not cover, add a pin first, on the unchanged code: record a few values
+   for two or three seeds and assert them exactly. See it pass before you make the change; it then shows that the
+   values held.
 3. A pinned value that changes is a finding, not a test to update. Never edit an expected value to make a test pass
-   unless the change is approved, as below.
+   unless the change is approved, as below. After a move of the pinned core, a pinned value that moved is core's
+   change; update it when core's changelog lists the change.
 
 ## How to make an intended change
 
