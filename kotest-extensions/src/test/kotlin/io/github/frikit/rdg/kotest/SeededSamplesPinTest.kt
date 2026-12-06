@@ -23,23 +23,23 @@ class SeededSamplesPinTest :
         describe("samples for a Kotest seed") {
 
             it("pins the range and pick arbitraries") {
-                rdgIntArb(-50, 50).pinned(7L) shouldBe listOf(-47, -6, -8, 44)
-                rdgIntArb(-50, 50).pinned(11L) shouldBe listOf(23, 47, -1, -24)
+                rdgIntArb(-50, 50).pinned(7L) shouldBe listOf(44, 19, 23, -40)
+                rdgIntArb(-50, 50).pinned(11L) shouldBe listOf(5, 30, 16, -3)
                 rdgLongArb(-5_000_000_000L, 5_000_000_000L).pinned(7L) shouldBe
-                    listOf(-1756282966L, -1142392280L, -2495234421L, 1448162863L)
+                    listOf(1407754261L, 4330526138L, -2166634840L, 4257583148L)
                 rdgDoubleArb(-1.0, 1.0).pinned(7L) shouldBe
-                    listOf(-0.7264658047459789, 0.7377609012460344, 0.537801561967898, 0.576412744036674)
+                    listOf(0.3928486083490912, 0.877175705752079, 0.20337417610852748, -0.3089086304494013)
                 rdgPickArb(listOf("a", "b", "c", "d", "e", "f", "g", "h")).pinned(7L) shouldBe
-                    listOf("b", "g", "g", "g")
+                    listOf("f", "h", "e", "c")
             }
 
             it("pins rdgArb for a numeric seed, a text seed and an unseeded configuration") {
                 fun arb(config: GeneratorConfig) =
                     rdgArb(config) { sample -> Generator { sample.createRandom().nextInt(1000) } }
 
-                arb(GeneratorConfig.builder().seed(42L).build()).pinned(7L) shouldBe listOf(585, 990, 809, 476)
-                arb(GeneratorConfig.builder().seed("pin").build()).pinned(7L) shouldBe listOf(778, 806, 783, 731)
-                arb(GeneratorConfig.defaults()).pinned(7L) shouldBe listOf(103, 544, 842, 294)
+                arb(GeneratorConfig.builder().seed(42L).build()).pinned(7L) shouldBe listOf(943, 874, 493, 444)
+                arb(GeneratorConfig.builder().seed("pin").build()).pinned(7L) shouldBe listOf(907, 639, 531, 765)
+                arb(GeneratorConfig.defaults()).pinned(7L) shouldBe listOf(794, 69, 173, 710)
             }
 
             it("pins rdgReplayObjectArb") {
@@ -49,10 +49,10 @@ class SeededSamplesPinTest :
                     .pinned(7L)
                     .map { sample -> listOf(sample.label, sample.count, sample.flag) } shouldBe
                     listOf(
-                        listOf("CvTBzzoXDWSJwgryWi", 168436142, false),
-                        listOf("kOwRZ", 443807400, false),
-                        listOf("umkIaMMNVZmRvBNsy", -585708699, true),
-                        listOf("bzJNQGUXHMN", -682054004, true),
+                        listOf("GeJbokHTgYJzLtAHMk", -1812844373, true),
+                        listOf("fiUVzOsXofTRQCyMcrcz", -691693379, false),
+                        listOf("WJsdlONqp", 249671120, true),
+                        listOf("HucvAUGhvXyahXLGHAz", -1652772612, false),
                     )
             }
         }

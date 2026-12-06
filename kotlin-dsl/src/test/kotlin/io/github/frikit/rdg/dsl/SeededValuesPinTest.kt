@@ -21,38 +21,31 @@ class SeededValuesPinTest :
             it("pins a data class, built through its primary constructor") {
                 rdg<PinnedDataClass> { config { seed(1L) } } shouldBe
                     PinnedDataClass(
-                        label = "JGRUsTHnuGZwCMOz",
-                        count = 66693677,
-                        total = -2136038850343678423L,
-                        ratio = 0.8339795769480058,
+                        label = "aDzHdEmHkI",
+                        count = -1573356505,
+                        total = -4476479161427507509L,
+                        ratio = 0.44691651532694254,
                         flag = false,
                         notes =
                             listOf(
-                                "CgpVTSkny",
-                                "MCHXmHlDJvcuJ",
-                                "VSeHzklikjBucZU",
-                                "ZvesqVI",
-                                "ZEZxWhyBTwyu",
-                                "sUboIbgDBgFnfNntQ",
-                                "IeEqE",
+                                "NSPemdJmXULcAvk",
+                                "cxKnVZOhfsXwdAPCFX",
+                                "YfsxNjJajxWOzIyltrc",
+                                "SrChvsTooAHSqQoMS",
                             ),
                     )
                 rdg<PinnedDataClass> { config { seed(42L) } } shouldBe
                     PinnedDataClass(
-                        label = "ikKpNPQMpYZABvJPTt",
-                        count = -306606486,
-                        total = -2966396608616765459L,
-                        ratio = 0.4234890106508873,
-                        flag = true,
+                        label = "umUJLSpMrhbQslcoa",
+                        count = -711077977,
+                        total = -5154310527955744195L,
+                        ratio = 0.7358834546907366,
+                        flag = false,
                         notes =
                             listOf(
-                                "vXCvWdDwdMpg",
-                                "ZlsairprzKDRIcPWeFXo",
-                                "xulHMmzuGEcKZvgcP",
-                                "cwxCmfEBNiRJtTOSeGP",
-                                "OVpDcOcxDK",
-                                "SBOLztcOUYgNpzj",
-                                "rgxnJYAYDUrjsneaMOL",
+                                "vamfUZRzRKM",
+                                "vwhBTFgrIpJMzATFDa",
+                                "ScTCiIytHVBqiDpzS",
                             ),
                     )
             }
@@ -61,37 +54,54 @@ class SeededValuesPinTest :
                 rdgList<PinnedDataClass>(2) { config { seed("pin") } } shouldBe
                     listOf(
                         PinnedDataClass(
-                            label = "iFKyyZJmB",
-                            count = 1061234477,
-                            total = -6003358576890264220L,
-                            ratio = 0.7722842233482701,
+                            label = "qPOrxmKwKdXHDBuck",
+                            count = -286259420,
+                            total = -6194016438497072960L,
+                            ratio = 0.6466586693412231,
                             flag = false,
-                            notes = listOf("KzlJhDfDyPendSiwk", "FyFOwRCJEFysCvMkAJC"),
+                            notes =
+                                listOf(
+                                    "JvnBJsMLBuRjCnyL",
+                                    "MIJKIvAJuFmAJIPIUIHN",
+                                    "yMLsywNOpUe",
+                                    "WmsFRWmiBAsMfbj",
+                                    "MhSzcUZmRPYTGTFL",
+                                    "BGayTXkkMDmUN",
+                                    "ScPcRx",
+                                ),
                         ),
                         PinnedDataClass(
-                            label = "nitMDgCPzMV",
-                            count = 62049361,
-                            total = 1731437262548819418L,
-                            ratio = 0.29954138806857167,
-                            flag = false,
-                            notes = listOf("uGuWHyboqsOJVMIlvf", "oqXVAGUhqc", "SQfyaXNxrq", "XSpTEqfuV"),
+                            label = "FfbwveHNRooSxZYK",
+                            count = -2126112497,
+                            total = 8276007662892271098L,
+                            ratio = 0.6857894554498626,
+                            flag = true,
+                            notes =
+                                listOf(
+                                    "KWsFEqOCi",
+                                    "XgukwOvHn",
+                                    "iOcJw",
+                                    "pIdGqqbA",
+                                    "XTOASs",
+                                    "ewUvEUFJmPQEPiWcl",
+                                ),
                         ),
                     )
             }
 
             it("pins a value class and a class that holds one") {
-                rdg<PinnedCode> { config { seed(1L) } } shouldBe PinnedCode("fnCLzwkTTiX")
+                rdg<PinnedCode> { config { seed(1L) } } shouldBe PinnedCode("foHvtpEuTssf")
                 rdg<PinnedTagged> { config { seed(42L) } } shouldBe
-                    PinnedTagged(PinnedCode("YryXeerLfXbri"), 1384007150)
+                    PinnedTagged(PinnedCode("SxXGVoywSmyyBFppBF"), -100869541)
             }
 
             it("pins the subclass and the values of a sealed type") {
                 (1L..4L).map { seed -> rdg<PinnedShape> { config { seed(seed) } } } shouldBe
                     listOf(
-                        PinnedCircle(-1438339408),
-                        PinnedCircle(-185457070),
-                        PinnedRectangle(-2020811680, -683312089),
-                        PinnedCircle(-1177713606),
+                        PinnedPoint,
+                        PinnedRectangle(-915803597, 2068531061),
+                        PinnedPoint,
+                        PinnedRectangle(953615019, -1080240510),
                     )
             }
 
@@ -101,8 +111,8 @@ class SeededValuesPinTest :
                         listOf(it.label, it.count, it.ratio, it.flag)
                     }
 
-                values(1L) shouldBe listOf("ZJkXCYcq", 442663138, 0.1845172089131366, false)
-                values(42L) shouldBe listOf("yaLAoIhZn", -1055277018, 0.5785004712123677, false)
+                values(1L) shouldBe listOf("LURuvIrooHaahVeMRUn", 1992566240, 0.9547802936854108, false)
+                values(42L) shouldBe listOf("WcPwsjZHm", -2016323180, 0.542311945868558, false)
             }
         }
     })

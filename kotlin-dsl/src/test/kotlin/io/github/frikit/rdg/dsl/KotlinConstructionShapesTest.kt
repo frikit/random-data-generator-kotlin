@@ -119,11 +119,10 @@ class KotlinConstructionShapesTest :
                         }
                     }
 
-                // The values that the same seed gave while these collections could not change.
-                bag.list shouldBe listOf("zPPgtlMzdmAr", "ULdBlFvWhkgWAWbjISmS")
-                bag.set.toList() shouldBe listOf("rNlDtxDFvAX", "oCzQxpvqeqIEPxIA")
+                bag.list shouldBe listOf("QscBh", "rEVeSzVszXdHxm")
+                bag.set.toList() shouldBe listOf("vHAMskRnUIm", "AyReARDIlysl")
                 bag.map.entries.map { entry -> entry.key to entry.value } shouldBe
-                    listOf("wRkLG" to 993675919, "yOBRuCXq" to 417554709)
+                    listOf("PkUgxREIEVThUllxEheh" to -1094172145, "ZLjuZikCAPPcU" to 1347633084)
             }
 
             it("gives mutable collections inside a collection too, and leaves null as it is") {
@@ -135,11 +134,11 @@ class KotlinConstructionShapesTest :
                         }
                     }
 
-                nested.rows shouldBe listOf(listOf(849826737, 263789998), listOf(211504887, -1973061545))
+                nested.rows shouldBe listOf(listOf(423715235, 142714824), listOf(964528473, 1619010647))
                 nested.byName.entries.map { entry -> entry.key to entry.value.toList() } shouldBe
                     listOf(
-                        "HdfOgIFYXQKEyasPGka" to listOf("uDVorUb", "ZydWGjGKvATrkLKvzbg"),
-                        "eusnFRSZQdJnmyvFn" to listOf("bHWBBj", "MkfWOL"),
+                        "VGyhCLe" to listOf("XTkShiGjMZPSnhwAgT", "ikYlkZhTbjJAYcdBro"),
+                        "WyNwFhnJxYugsdX" to listOf("EzEpwQKfNrpwpFFlR", "HxUnLLQbiDWXzSTvdUcT"),
                     )
                 nested.rows.first().add(1)
                 nested.byName.values
@@ -257,10 +256,11 @@ class KotlinConstructionShapesTest :
                 generated.names.size shouldBe 2
                 generated.rows.add(mutableListOf("added"))
                 generated.names.add("added")
-                // An ArrayList is what the adapter copies into; a LinkedList keeps what core gave, lists included.
+                // An ArrayList is what the adapter copies into; a LinkedList keeps what core gave, lists included,
+                // which core gives as lists that can change.
                 generated.rows.first().add("added")
                 generated.linked.size shouldBe 2
-                shouldThrow<UnsupportedOperationException> { generated.linked.first().add("added") }
+                generated.linked.first().add("added") shouldBe true
             }
 
             it("gives a generic value class the mutable collection that it wraps") {
@@ -308,10 +308,12 @@ class KotlinConstructionShapesTest :
                 sorted.byName.firstKey() shouldBe "\u0000first"
             }
 
-            it("leaves a read-only collection as core returned it") {
+            it("leaves a read-only collection as core returned it, which core gives as a collection that can change") {
                 val readOnly = rdg<ReadOnlyBag> { config { seed(7L) } }
 
-                shouldThrow<UnsupportedOperationException> { (readOnly.list as MutableList<String>).add("added") }
+                readOnly.list.javaClass shouldBe java.util.ArrayList::class.java
+                readOnly.map.javaClass shouldBe java.util.LinkedHashMap::class.java
+                (readOnly.list as MutableList<String>).add("added") shouldBe true
             }
         }
 

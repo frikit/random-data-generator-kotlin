@@ -132,7 +132,11 @@ immutable Kotlin class with a message that names `random-data-generator-kotlin-d
   read nor copied. A value from a custom registry or an extension module cannot be told from a generated one. In what core generated the check reads
   only a `Collection`, a `Map` or an array whose declared type is an array or a type of `java.util`, entry by
   entry: the type arguments of a caller's own class need not be the types of its elements.
-- **Mutable collections.** Core gives a `List` and a `Map` that cannot change. Where a parameter's Kotlin type
+- **Mutable collections.** The pinned core gives an `ArrayList`, a `LinkedHashMap` and a `LinkedHashSet` for every
+  `List`, `Map` and `Set`, all of which can change; an earlier core gave a `List` and a `Map` that could not, which
+  is why the adapter copies. With the pinned core the copy adds no mutability. Its one visible effect is that a
+  read-only collection which holds mutable ones, such as `List<MutableList<Int>>`, is passed as a read-only copy,
+  where a `List<String>` that core gives can change. Where a parameter's Kotlin type
   declares a `MutableList`, `MutableSet` or `MutableMap`, at any depth, also as an element of an array, behind a
   type alias or as the property that a value class wraps, the adapter passes a copy in an `ArrayList`,
   a `LinkedHashSet` or a `LinkedHashMap` with the same elements in the same order, and a `TreeMap` with the

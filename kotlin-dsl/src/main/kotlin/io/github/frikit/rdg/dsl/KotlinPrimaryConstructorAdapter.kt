@@ -278,8 +278,9 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
 
     /**
      * [value], which the object engine generated for [member], with a mutable collection wherever its Kotlin
-     * [type] declares one: the object engine gives a `List` and a `Map` that cannot change, which a `MutableList`
-     * or a `MutableMap` property must not hold. The copy keeps the elements and their order, and a sorted map its
+     * [type] declares one. An object engine may give a `List` and a `Map` that cannot change, which a `MutableList`
+     * or a `MutableMap` property must not hold; the pinned one gives collections that can, so for it the copy adds
+     * no mutability, and a read-only collection that holds mutable ones becomes a read-only copy. The copy keeps the elements and their order, and a sorted map its
      * order. Collections inside a read-only collection are replaced in a copy of it, and a value whose type
      * declares no mutable collection is returned as it is. So is a value whose declared type is a class that the
      * copy is not, such as `LinkedList`, with the collections inside it: the parameter takes only that class. And

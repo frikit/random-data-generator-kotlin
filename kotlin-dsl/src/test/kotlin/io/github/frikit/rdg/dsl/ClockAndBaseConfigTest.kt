@@ -63,10 +63,10 @@ class ClockAndBaseConfigTest :
             it("pins the clock-relative values of a seed and a fixed clock") {
                 customer(december) shouldBe
                     DatedCustomer(
-                        label = "IiRwuxxYOzhmh",
-                        birthDate = LocalDate.parse("1985-12-05"),
-                        createdAt = Instant.parse("2021-07-09T04:09:23.760Z"),
-                        updatedAt = Instant.parse("2022-03-25T13:06:29.854Z"),
+                        label = "tuFDBcgbkWeYBMV",
+                        birthDate = LocalDate.parse("1952-11-22"),
+                        createdAt = Instant.parse("2021-12-21T00:48:31.245Z"),
+                        updatedAt = Instant.parse("2024-11-26T00:16:30.625Z"),
                     )
             }
 

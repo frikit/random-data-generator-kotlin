@@ -53,13 +53,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   null }` for a property that is not nullable, and a list of the wrong element type compiled before and failed when
   an object was generated, or put the wrong element into the collection; they no longer compile.
 
-- The modules build against random-data-generator-core at commit `0b86bdf1b4c6` (`1.0.0-dev.0b86bdf1b4c6`), and the
-  examples against random-data-generator-java at `fc95dd11849c`, which pins the same core. The new core changes
-  generated objects before 1.0.0: a `LocalDate`, `Year` or `YearMonth` under `@Past`, `@Future` and their
-  `OrPresent` forms spreads over ten years, a bounded `BigDecimal` keeps the scale of its bounds, and emails and
-  company domains derived from names are romanized. Values that `rdg<T>()` and the Kotest arbitraries generate for
-  such fields change for the same seed; the
-  [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md) lists them.
+- The modules build against random-data-generator-core at commit `d0d38f667db0` (`1.0.0-dev.d0d38f667db0`), and the
+  examples against random-data-generator-java at `b992309d4b32`, which pins the same core. The new core changes
+  generated objects before 1.0.0, and the
+  [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md) lists each change.
+  What a user of these modules notices:
+  - Every value that a seed gives changes, in `rdg<T>()`, `rdgList` and every Kotest `Arb`, because core finalizes
+    each derived seed. A seed still gives the same values on every run.
+  - A recipe that `rdgKotestRecipe` and `checkAllWithRecipe` print is in core's format `rdg-recipe/v4`.
+  - A `List`, `Map` or `Set` member that core generates is an `ArrayList`, a `LinkedHashMap` or a `LinkedHashSet`
+    that can change, where a `List` and a `Map` were unmodifiable.
+  - A class that holds itself, such as `data class Node(val children: List<Node>)`, gets an empty collection where
+    the type repeats, where core gave a `null` element.
+  - A `LocalDate`, `Year` or `YearMonth` under `@Past`, `@Future` and their `OrPresent` forms spreads over ten
+    years, a bounded `BigDecimal` keeps the scale of its bounds, and emails and company domains derived from names
+    are romanized.
 - random-data-generator-kotlin starts from the kRandom 4.1.0 Kotlin modules (`io.github.frikit:krandom-kotlin-dsl`
   and `krandom-kotest-extensions`), whose history is in the
   [kRandom changelog](https://github.com/frikit/krandom/blob/main/CHANGELOG.md). They are published as
@@ -149,9 +157,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   seed do not change. A collection that a rule gives, for the parameter or as an element, is passed as the rule
   gave it. A `SortedMap` whose values are mutable collections stays a sorted map with its comparator. A parameter
   declared as a collection class that the copy is not, such as `LinkedList<MutableList<String>>`, keeps what core
-  gave, with the lists inside it as they were. A property that core fills as a field, such as `var tags = mutableListOf<String>()` in a
-  class body or any property of a class with only `var` properties and no default, still holds core's unmodifiable
-  `List` or `Map`.
+  gave, with the lists inside it as they were. A property that core fills as a field, such as
+  `var tags = mutableListOf<String>()` in a class body or any property of a class with only `var` properties and no
+  default, holds what core gives, which the pinned core makes an `ArrayList`, a `LinkedHashMap` or a
+  `LinkedHashSet` for every `List`, `Map` and `Set`. With that core the copy adds no mutability, and one difference
+  remains: where a read-only collection holds mutable ones, such as `List<MutableList<Int>>`, the outer copy is
+  read-only, while a `List<String>` that core gives can change.
 - A root type that object generation cannot fill by itself fails with the reason. `rdg<Box<String>>()` failed with
   "Unsupported type at 'Box.value' (declared type T, depth 0)", and `rdg<String>()` with the advice to open
   `java.lang`; the failure now adds that the root is read as the class `Box` without its type arguments, or that a
@@ -201,11 +212,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `var name: String = ""` stays `""` unless the configuration sets `objectOverrideDefaultInitialization(true)`.
   Neither behaviour changes.
 - A `null` in a collection, an array or a map whose Kotlin element type is not nullable no longer reaches the
-  constructor. Core gives `null` where a type refers to itself, so `data class Node(val children: List<Node>)` was
-  generated with `children = [null]`, which failed later, far from its cause. Generation now fails with "Kotlin
-  non-null element 'Node.children[0]' of … resolved to null", as it already did for a parameter that is not
-  nullable. Until core stops giving `null` there, declare the element type nullable or register a rule for the
-  property. The check is for what generation produced. What a rule gives, for the parameter or as a type rule for
+  constructor; generation fails with "Kotlin non-null element 'Node.children[0]' of … resolved to null", as it
+  already did for a parameter that is not nullable. An earlier core gave `null` where a type refers to itself, so
+  `data class Node(val children: List<Node>)` was generated with `children = [null]`, which failed later, far from
+  its cause; the pinned core gives an empty collection there instead. The check is for what generation produced. What a rule gives, for the parameter or as a type rule for
   a collection inside it, or what the generator of a `@Randomizer` gives, is the caller's own object: it reaches the constructor as the rule gave it, and is not
   read, copied or checked. In what generation produced, the check reads a collection, a map or an array whose
   declared type is an array or a type of `java.util`, which Kotlin's `List`, `Set` and `Map` are, and skips a

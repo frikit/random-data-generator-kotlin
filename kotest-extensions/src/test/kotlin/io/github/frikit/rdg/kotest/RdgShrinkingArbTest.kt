@@ -124,17 +124,17 @@ class RdgShrinkingArbTest :
             it("offers an int inside the range the endpoint nearest zero and the values next to it") {
                 val sample = rdgIntArb(-100, -90).sample(RandomSource.seeded(7L))
 
-                sample.value shouldBe -97
+                sample.value shouldBe -96
                 sample.shrinks.children.value
-                    .map { it.value() } shouldBe listOf(-91, -92, -93, -94, -95, -96)
+                    .map { it.value() } shouldBe listOf(-91, -92, -93, -94, -95)
             }
 
             it("offers a long inside the range the endpoint nearest zero and the values next to it") {
                 val sample = rdgLongArb(-100L, -90L).sample(RandomSource.seeded(7L))
 
-                sample.value shouldBe -96L
+                sample.value shouldBe -99L
                 sample.shrinks.children.value
-                    .map { it.value() } shouldBe listOf(-91L, -92L, -93L, -94L, -95L)
+                    .map { it.value() } shouldBe listOf(-91L, -94L, -95L, -96L, -97L, -98L)
             }
 
             it("offers nothing for the endpoint nearest zero, and only nearer values for the farthest") {

@@ -35,11 +35,11 @@ class RuleRandomSourceTest :
             }
 
             it("pins the values a seed gives a field rule and a type rule") {
-                scored(42L).map { it.score } shouldBe listOf(313235, 722999, 985700)
+                scored(42L).map { it.score } shouldBe listOf(136336, 767296, 962733)
                 rdgList<Scored>(3) {
                     config { seed(42L) }
                     ruleForType<Int> { random.nextInt(1_000_000) }
-                }.map { it.score } shouldBe listOf(378883, 704060, 925369)
+                }.map { it.score } shouldBe listOf(824926, 528995, 230860)
             }
 
             it("leaves the values of the other properties as they are without the rule") {
