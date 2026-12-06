@@ -167,7 +167,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   same number, so no sample changes, and a sample no longer builds a recipe or reads the clock for it.
   `rdgKotestRecipe` still needs the recipe and says what it cannot carry.
 - `rdgArb` and `rdgReplayObjectArb` reject a configuration with a caller-owned, secure or factory-backed random
-  source when the `Arb` is created, as their KDoc said, instead of on the first sample. `rdgDoubleArb` rejects a
+  source when the `Arb` is created, as their KDoc said, instead of on the first sample. They read the
+  configuration's source themselves, so the rejection does not depend on core refusing a seed on top of another
+  source; the message no longer names a custom registry, which was never rejected. `rdgDoubleArb` rejects a
   range whose width is not finite, such as `rdgDoubleArb(0.0, Double.POSITIVE_INFINITY)`, when the `Arb` is
   created; it failed on the first sample with "bound must be greater than origin".
 - `checkAllWithRecipe` reports a generator that throws while a sample is drawn. Kotest lets such an exception pass

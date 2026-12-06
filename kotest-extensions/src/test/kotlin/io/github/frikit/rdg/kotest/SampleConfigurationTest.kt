@@ -119,6 +119,22 @@ class SampleConfigurationTest :
                 fromArb.message shouldContain "requires a seed-owned GeneratorConfig"
                 fromObjectArb.message shouldContain "requires a seed-owned GeneratorConfig"
             }
+
+            it("is rejected for each random source that a seed cannot replace") {
+                val unreplayable =
+                    listOf(
+                        GeneratorConfig.builder().random(Random(42L)).build(),
+                        GeneratorConfig.builder().randomFactory { Random(42L) }.build(),
+                        GeneratorConfig.builder().secureRandom().build(),
+                    )
+
+                unreplayable.forEach { config ->
+                    shouldThrow<IllegalArgumentException> {
+                        rdgArb(config) { sample -> IntGenerator(1, 10, sample) }
+                    }.message shouldContain "requires a seed-owned GeneratorConfig"
+                    shouldThrow<IllegalArgumentException> { rdgReplayObjectArb<Customised>(config) }
+                }
+            }
         }
 
         describe("a range that cannot be sampled") {

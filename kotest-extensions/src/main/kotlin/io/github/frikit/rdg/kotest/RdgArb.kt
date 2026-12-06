@@ -482,19 +482,18 @@ private fun GeneratorConfig.forKotestSample(randomSource: RandomSource): Generat
 private fun GeneratorConfig.kotestParentSeed(): Long = if (seed.isPresent) seed.asLong else 0L
 
 /**
- * This configuration with the parent seed of its samples, or a failure where a seed cannot replace its random
- * source. Every sample is seeded the same way, so a configuration that passes here can be sampled.
+ * This configuration with the parent seed of its samples, or a failure where its random source is one that a
+ * seed must not replace: a caller-owned `Random`, a random factory or secure mode. Their values are not
+ * repeatable, so a Kotest seed could not replay a sample. Every sample is seeded the same way, so a configuration
+ * that passes here can be sampled.
  */
-private fun GeneratorConfig.requireSeedOwned(): GeneratorConfig =
-    try {
-        toBuilder().seed(kotestParentSeed()).build()
-    } catch (exception: IllegalStateException) {
-        throw IllegalArgumentException(
-            "Kotest integration requires a seed-owned GeneratorConfig; caller-owned, secure, " +
-                "factory-backed, and custom-registry random sources are not replayable",
-            exception,
-        )
+private fun GeneratorConfig.requireSeedOwned(): GeneratorConfig {
+    require(random.isEmpty && randomFactory.isEmpty && !isSecureRandom) {
+        "Kotest integration requires a seed-owned GeneratorConfig; caller-owned, secure and factory-backed " +
+            "random sources are not replayable"
     }
+    return toBuilder().seed(kotestParentSeed()).build()
+}
 
 /** Returns the portable recipe whose seed parents every Kotest sample. */
 private fun GeneratorConfig.kotestPortableRecipe(): GenerationRecipe =
