@@ -39,8 +39,9 @@ for a field rule and `kotlin-dsl.rule.type.<class name>` for a type rule. So a s
 that a rule draws, and a rule's draws change no other value. A rule that does not touch `random` creates no source.
 
 `KotlinPrimaryConstructorAdapter` decides, in `supports`, whether core builds a Kotlin class through its primary
-constructor or fills it field by field, and, in `construct`, which parameters are generated and which keep their
-defaults. For a seeded configuration core derives each member's stream from the seed and the member's name, so a
+constructor or fills it field by field, in `construct`, which parameters are generated and which keep their
+defaults, and, in `requiresValue`, which members `objectNullProbability` may not leave `null`. Core asks it only
+after the probability has drawn `null`, so its answer changes no other member's value under a seed. For a seeded configuration core derives each member's stream from the seed and the member's name, so a
 rule for one member leaves the others' values alone.
 
 ## How the Kotest adapters seed a sample
@@ -67,6 +68,7 @@ Everything above decides values. The usual causes:
   one more or one fewer draw from Kotest's `RandomSource` per sample changes every sample.
 - **A different construction.** A class that `supports` now claims or no longer claims, an optional parameter that
   is now generated or no longer generated, or another annotation source for a parameter changes that class's values.
+  So does a member that `requiresValue` now marks or no longer marks, under an `objectNullProbability` above zero.
 - **Another core.** Moving `coreRevision`, and later `coreVersion`, brings core's own changes. A value that moves
   then is core's change: check core's changelog, and treat a change it does not list as a finding for core.
 

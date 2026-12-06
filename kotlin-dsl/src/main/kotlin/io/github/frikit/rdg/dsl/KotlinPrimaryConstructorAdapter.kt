@@ -9,6 +9,8 @@ import io.github.frikit.rdg.generator.`object`.ObjectConstructionAdapter
 import io.github.frikit.rdg.generator.`object`.ObjectConstructionContext
 import io.github.frikit.rdg.generator.`object`.Randomizer
 import java.lang.reflect.AnnotatedElement
+import java.lang.reflect.Executable
+import java.lang.reflect.Field
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Modifier
 import java.lang.reflect.Parameter
@@ -25,8 +27,10 @@ import kotlin.reflect.KTypeParameter
 import kotlin.reflect.KTypeProjection
 import kotlin.reflect.KVariance
 import kotlin.reflect.full.createType
+import kotlin.reflect.full.declaredMemberProperties
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
+import kotlin.reflect.full.valueParameters
 import kotlin.reflect.full.withNullability
 import kotlin.reflect.jvm.isAccessible
 import kotlin.reflect.jvm.javaConstructor
@@ -34,10 +38,12 @@ import kotlin.reflect.jvm.javaField
 import kotlin.reflect.jvm.javaGetter
 import kotlin.reflect.jvm.javaType
 import kotlin.reflect.jvm.jvmErasure
+import kotlin.reflect.jvm.kotlinFunction
 
 /**
  * Service-loaded bridge that constructs immutable Kotlin values through their primary constructor,
- * boxes value classes through theirs, and lists the subclasses of sealed types.
+ * boxes value classes through theirs, lists the subclasses of sealed types, and tells core which members Kotlin
+ * declares non-null.
  *
  * The bridge lives in the Kotlin module so `random-data-generator-core` keeps no Kotlin runtime dependency. It is
  * internal to Kotlin callers; `ServiceLoader` still finds it, because Kotlin compiles an internal
@@ -80,6 +86,25 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
             Optional.empty()
         }
     }
+
+    /**
+     * Whether Kotlin declares the member non-null, so that `objectNullProbability` gives it a value: a constructor
+     * parameter or a property of a Kotlin class whose type holds no `null` ([holdsNoNull]), and, for a value
+     * class, none of the types that it wraps either, as a non-null value class over a `String?` may hold `null`.
+     * A member of a class that is not Kotlin's, and a name that the class does not declare, are not required.
+     *
+     * Core names the owner and the member three ways. A parameter of the class's own constructor, which core
+     * calls itself where the adapter does not build the class, is found by its position, since Kotlin compiles
+     * no parameter names. A field is the property of that name of the class that declares it, also where a
+     * subclass is generated. Any other member is a parameter that this adapter resolves, under its name, through
+     * an element that may be its field or one inside the value class it wraps: the primary constructor's
+     * parameter of that name, else the property.
+     */
+    override fun requiresValue(
+        ownerType: Class<*>,
+        memberName: String,
+        member: AnnotatedElement,
+    ): Boolean = REQUIRED_MEMBERS.get(ownerType).requiresValue(memberName, member)
 
     override fun construct(context: ObjectConstructionContext<*>): Any {
         val kotlinType = context.type.kotlin
@@ -515,37 +540,6 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
         }
     }
 
-    /**
-     * [type] with the type parameters in [bindings] replaced by their arguments at any depth, or [type]
-     * itself when none occurs. A parameter bound to a star projection stays itself at the top, so the
-     * failure names it, and is a star projection inside a type argument.
-     */
-    private fun substituted(
-        type: KType,
-        bindings: Map<KTypeParameter, KTypeProjection>,
-    ): KType {
-        val classifier = type.classifier
-        if (classifier is KTypeParameter) {
-            val argument = bindings[classifier]?.type ?: return type
-            return argument.withNullability(type.isMarkedNullable || argument.isMarkedNullable)
-        }
-        val arguments =
-            type.arguments.map { projection ->
-                val argument = projection.type
-                val binding = (argument?.classifier as? KTypeParameter)?.let(bindings::get)
-                when {
-                    argument == null -> projection
-                    binding != null && binding.type == null -> KTypeProjection.STAR
-                    else -> KTypeProjection(projection.variance, substituted(argument, bindings))
-                }
-            }
-        return if (arguments == type.arguments) {
-            type
-        } else {
-            (classifier as KClass<*>).createType(arguments, type.isMarkedNullable)
-        }
-    }
-
     private fun box(
         context: ObjectConstructionContext<*>,
         valueClass: KClass<*>,
@@ -692,7 +686,122 @@ internal class KotlinPrimaryConstructorAdapter : ObjectConstructionAdapter {
         fun ruled(type: KType): Boolean = randomized || context.hasExplicitOverride(name, type.jvmErasure.java)
     }
 
+    /**
+     * Which members of [owner] Kotlin declares non-null, by the three ways in which core names them; see
+     * [requiresValue]. [byConstructor] holds, for each constructor of [owner], whether each of its JVM parameters
+     * is required, [parameters] the primary constructor's parameters by name and [properties] the properties that
+     * [owner] declares by name. All three are empty for a class that is not Kotlin's.
+     */
+    private class RequiredMembers(
+        private val owner: Class<*>,
+        private val byConstructor: Map<Executable, List<Boolean>>,
+        private val parameters: Map<String?, Boolean>,
+        private val properties: Map<String, Boolean>,
+    ) {
+        fun requiresValue(
+            name: String,
+            member: AnnotatedElement,
+        ): Boolean {
+            if (member is Parameter) {
+                val constructor = member.declaringExecutable
+                byConstructor[constructor]?.let { required -> return required[constructor.parameters.indexOf(member)] }
+            }
+            if (member is Field && member.declaringClass == owner) {
+                return properties[name] ?: false
+            }
+            return parameters[name] ?: properties[name] ?: false
+        }
+    }
+
     private companion object {
+        /** The members of each class that Kotlin declares non-null, read once per class. */
+        private val REQUIRED_MEMBERS =
+            object : ClassValue<RequiredMembers>() {
+                override fun computeValue(type: Class<*>): RequiredMembers = requiredMembers(type)
+            }
+
+        private fun requiredMembers(owner: Class<*>): RequiredMembers {
+            if (!owner.isAnnotationPresent(Metadata::class.java)) {
+                return RequiredMembers(owner, emptyMap(), emptyMap(), emptyMap())
+            }
+            val kotlinType = owner.kotlin
+            // A constructor that the JVM gives other parameters than Kotlin does, such as the synthetic one that
+            // fills defaults in or one of an enum or an inner class, is not looked up by position.
+            val byConstructor =
+                owner.declaredConstructors
+                    .mapNotNull<_, Pair<Executable, List<Boolean>>> { constructor ->
+                        constructor.kotlinFunction
+                            ?.valueParameters
+                            ?.takeIf { parameters -> parameters.size == constructor.parameterCount }
+                            ?.let { parameters ->
+                                constructor to
+                                    parameters.map { parameter -> required(parameter.type) }
+                            }
+                    }.toMap()
+            val parameters =
+                kotlinType.primaryConstructor
+                    ?.valueParameters
+                    .orEmpty()
+                    .associate { parameter -> parameter.name to required(parameter.type) }
+            val properties =
+                kotlinType.declaredMemberProperties.associate { property ->
+                    property.name to required(property.returnType)
+                }
+            return RequiredMembers(owner, byConstructor, parameters, properties)
+        }
+
+        /**
+         * Whether a member of [type] must not be `null`: [type] holds no `null`, and where it is a value class,
+         * neither does the type that it wraps, with the value class's type arguments in place, at any depth. A
+         * value class over a nullable type may hold `null`, as the adapter builds it.
+         */
+        private fun required(type: KType): Boolean {
+            if (!holdsNoNull(type)) {
+                return false
+            }
+            val valueClass = type.classifier as? KClass<*>
+            if (valueClass == null || !valueClass.isValue) {
+                return true
+            }
+            val underlying =
+                valueClass.primaryConstructor!!
+                    .parameters
+                    .single()
+                    .type
+            return required(substituted(underlying, valueClass.typeParameters.zip(type.arguments).toMap()))
+        }
+
+        /**
+         * [type] with the type parameters in [bindings] replaced by their arguments at any depth, or [type]
+         * itself when none occurs. A parameter bound to a star projection stays itself at the top, so the
+         * failure names it, and is a star projection inside a type argument.
+         */
+        private fun substituted(
+            type: KType,
+            bindings: Map<KTypeParameter, KTypeProjection>,
+        ): KType {
+            val classifier = type.classifier
+            if (classifier is KTypeParameter) {
+                val argument = bindings[classifier]?.type ?: return type
+                return argument.withNullability(type.isMarkedNullable || argument.isMarkedNullable)
+            }
+            val arguments =
+                type.arguments.map { projection ->
+                    val argument = projection.type
+                    val binding = (argument?.classifier as? KTypeParameter)?.let(bindings::get)
+                    when {
+                        argument == null -> projection
+                        binding != null && binding.type == null -> KTypeProjection.STAR
+                        else -> KTypeProjection(projection.variance, substituted(argument, bindings))
+                    }
+                }
+            return if (arguments == type.arguments) {
+                type
+            } else {
+                (classifier as KClass<*>).createType(arguments, type.isMarkedNullable)
+            }
+        }
+
         /** The static field in which Kotlin keeps the instance of an `object`. */
         private const val OBJECT_INSTANCE = "INSTANCE"
 
