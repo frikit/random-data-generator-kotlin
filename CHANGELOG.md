@@ -53,7 +53,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   null }` for a property that is not nullable, and a list of the wrong element type compiled before and failed when
   an object was generated, or put the wrong element into the collection; they no longer compile.
 
-- The modules build against random-data-generator-core at commit `d0d38f667db0` (`1.0.0-dev.d0d38f667db0`), and the
+- The modules build against random-data-generator-core at commit `8b5f659f4bf7` (`1.0.0-dev.8b5f659f4bf7`), and the
   examples against random-data-generator-java at `b992309d4b32`, which pins the same core. The new core changes
   generated objects before 1.0.0, and the
   [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md) lists each change.
@@ -68,10 +68,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     `null`: where the Kotlin parameter is not nullable, as in `data class Next(val next: Next)`, generation fails
     with "Kotlin non-null constructor parameter 'next' of … resolved to null".
   - With `objectNullProbability` above zero, a member with a semantic name, such as `street`, `city` or `email`,
-    can be `null` too. A non-null constructor parameter of such a name now fails with "Kotlin non-null
-    constructor parameter 'street' of … resolved to null", as one of any other name already did, and a non-null
-    `var` of such a name that core fills as a field holds `null` without a failure. Core cannot see that a Kotlin
-    type is not nullable; give such a property a rule, or keep the null probability at zero.
+    can be `null` too, as one of any other name already could, where Kotlin declares it nullable. A member that
+    Kotlin declares non-null gets a value; see "Fixed".
   - A `LocalDate`, `Year` or `YearMonth` under `@Past`, `@Future` and their `OrPresent` forms spreads over ten
     years, a bounded `BigDecimal` keeps the scale of its bounds, and emails and company domains derived from names
     are romanized.
@@ -116,6 +114,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `objectNullProbability` no longer leaves `null` in a member that Kotlin declares non-null. With the probability
+  above zero, such a constructor parameter failed: with "Kotlin non-null constructor parameter '…' of … resolved
+  to null" where the construction adapter builds the class, and with "Could not construct type", caused by
+  Kotlin's "Parameter specified as non-null is null", where core calls the constructor of a class with only `var`
+  parameters, such as `class Address(var street: String)`. Such a `var` that core fills as a
+  field, also one that a superclass declares, held `null` without a failure. The construction adapter now tells
+  core which members Kotlin declares non-null, through core's `ObjectConstructionAdapter.requiresValue`, and each
+  of them gets a value. A member declared `T?`, the value inside a value class over a nullable type, such as
+  `value class Note(val text: String?)`, a property whose type comes from Java, and a member of a Java class can
+  still be `null`. So can a type parameter without a bound that rules `null` out: as a constructor parameter it
+  still fails when the probability draws `null`. A rule that gives `null`, a cycle and the depth limit still give
+  `null`, which a non-null constructor parameter rejects as before. **Changes seeded output, before 1.0.0, only with `objectNullProbability` above zero:** the probability
+  is still drawn for such a member, and only a member that the draw left `null` now gets a value. With a seed,
+  every other member keeps its value, since each member draws from a stream of its own; with a caller's own
+  `Random` and no seed, the members generated after it take other values too. At probability zero, the default,
+  nothing changes.
 - A rule by name whose value is of another type than its field, such as `rule("age") { "text" }`, fails with "The
   rule for 'age' of … gave a java.lang.String, but the property holds a java.lang.Integer" instead of an
   `argument type mismatch` three causes deep. The value is compared with the class that the JVM constructor or

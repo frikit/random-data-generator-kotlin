@@ -18,7 +18,7 @@ extra["rdgCoreVersion"] =
     providers
         .gradleProperty("rdgCoreVersion")
         .orElse(providers.environmentVariable("RDG_CORE_VERSION"))
-        .orElse("1.0.0-dev.d0d38f667db0")
+        .orElse("1.0.0-dev.8b5f659f4bf7")
         .get()
 extra["rdgJavaVersion"] =
     providers

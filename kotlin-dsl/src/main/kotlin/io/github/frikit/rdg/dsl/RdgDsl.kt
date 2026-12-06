@@ -15,7 +15,6 @@ import java.util.Random
 import kotlin.reflect.KParameter
 import kotlin.reflect.KProperty1
 import kotlin.reflect.KType
-import kotlin.reflect.KTypeParameter
 import kotlin.reflect.full.declaredMemberProperties
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
@@ -565,22 +564,6 @@ public class RdgBuilder<T : Any>
             private fun holdsNoNull(field: Field): Boolean = declaredType(field)?.let(::holdsNoNull) ?: false
 
             /**
-             * Whether a value of [type] is never `null`. A type parameter holds none where one of its bounds
-             * holds none, as `T : Any` and `T : CharSequence` do for every type they stand for; one without
-             * such a bound may stand for a nullable type, unless the property is declared `T & Any`, which
-             * reflection shows only in the type's name.
-             */
-            private fun holdsNoNull(type: KType): Boolean {
-                val name = type.toString()
-                if (type.isMarkedNullable || name.endsWith("!")) {
-                    return false
-                }
-                val classifier = type.classifier
-                return classifier !is KTypeParameter || name.endsWith(DEFINITELY_NOT_NULL) ||
-                    classifier.upperBounds.any(::holdsNoNull)
-            }
-
-            /**
              * Returns the backing field an exclusion matches. Whether a constructor parameter can be left out
              * is decided where the constructor is called: only there is it known that it runs at all, and not
              * a singleton, a record or a rule for the type instead.
@@ -619,9 +602,6 @@ public class RdgBuilder<T : Any>
 
             /** The method that Kotlin compiles into a value class to give the value it wraps. */
             private const val VALUE_CLASS_UNBOX = "unbox-impl"
-
-            /** How the name of a type ends that is a type parameter without `null`, as in `T & Any`. */
-            private const val DEFINITELY_NOT_NULL = " & Any"
 
             /** The packages of the JDK's own types, such as `String`, `Integer`, `List` and `LocalDate`. */
             private val JDK_PACKAGES = listOf("java.", "javax.")
