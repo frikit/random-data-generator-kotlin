@@ -23,6 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The first release is 0.1.0, not 1.0.0: [VERSIONING.md](VERSIONING.md) describes what a 0.x release promises. Before
+  1.0.0 a minor release, such as 0.2.0, may break public API and change seeded output, and a patch release only
+  fixes bugs. The development builds of the pinned core and java modules are now named `0.1.0-dev.<commit>`.
 - **Breaking, before 1.0.0:** the lambda of `RdgBuilder.rule` and `ruleForType` has a `RuleScope` receiver:
   `rule(property: KProperty1<T, V>, generator: RuleScope<V>.() -> V)`,
   `rule(fieldName: String, generator: RuleScope<*>.() -> V)` and
@@ -53,8 +56,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   null }` for a property that is not nullable, and a list of the wrong element type compiled before and failed when
   an object was generated, or put the wrong element into the collection; they no longer compile.
 
-- The modules build against random-data-generator-core at commit `8b5f659f4bf7` (`1.0.0-dev.8b5f659f4bf7`), and the
-  examples against random-data-generator-java at `d605dd8dbe68`, which pins the same core. The new core changes
+- The modules build against random-data-generator-core at commit `8b5f659f4bf7` (`0.1.0-dev.8b5f659f4bf7`), and the
+  examples against random-data-generator-java at `97159bbce90b`, which pins the same core. The new core changes
   generated objects before 1.0.0, and the
   [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md) lists each change.
   What a user of these modules notices:
