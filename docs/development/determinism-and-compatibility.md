@@ -14,7 +14,8 @@ how changes break it by accident, and what to do when a change is meant to alter
   kotest-extensions the same samples. The clock is one of those settings: a value that is relative to the present
   repeats on another day or in another time zone only with a fixed clock, which `ConfigScope.clock` sets;
   `ClockAndBaseConfigTest` pins such values. A minor or patch release of these modules keeps that, so a seeded test changes
-  values only when it moves to a core release that changes them. Core's own promise is in its
+  values only when it moves to a core release that changes them. Before 1.0.0 only a patch release keeps them; a
+  minor release such as 0.2.0 may change them. Core's own promise is in its
   [determinism guide](https://github.com/frikit/random-data-generator-core/blob/main/docs/development/determinism-and-compatibility.md).
 - **Replay.** The recipe that `rdgKotestRecipe` returns and `checkAllWithRecipe` prints is core's recipe format; with
   the Kotest seed of the failure it replays the failing samples. The format and its compatibility belong to core.
@@ -22,6 +23,8 @@ how changes break it by accident, and what to do when a change is meant to alter
   the facade classes `RdgDslKt` and `RdgArbKt` that Java callers name and the `@PublishedApi` members that inline
   functions call, and the automatic module names of the two jars. A minor or patch release only adds; removals and
   incompatible changes wait for a major release, after a deprecation in a minor release that names the replacement.
+  Before 1.0.0 a patch release keeps the API, and a minor release such as 0.2.0 may remove or change it, each change
+  listed in the changelog.
 
 ## How the DSL builds its configuration
 
@@ -99,7 +102,8 @@ Everything above decides values. The usual causes:
 - **A new core setting** reaches DSL users only through `ConfigScope`. Give it a function that calls the core
   builder method of the same meaning and nothing else, so that existing configurations stay the same.
 - **A change to existing output,** such as a new default in `RdgBuilder` or another sample seed, is a change for
-  every user. Only a major release makes it, and the changelog lists the values it affects.
+  every user. Only a major release makes it, or before 1.0.0 a minor release such as 0.2.0, and the changelog lists
+  the values it affects.
 
 ## Public API
 
@@ -131,11 +135,12 @@ that review sees the baseline diff. Never record a break this way: the baseline 
 
 1. In a minor release, deprecate it with `@Deprecated("…", ReplaceWith("…"))` at the default `WARNING` level and
    KDoc that names the replacement, and list the deprecation in the changelog. `DeprecationLevel.ERROR` and `HIDDEN`
-   stop existing callers from compiling, so they wait for a major release; the check reports `HIDDEN`, but not
-   `ERROR`.
-2. Remove it only in a major release. While `developmentVersion` is a major `N.0.0-SNAPSHOT`, every break that the
-   release plan names goes into `<module>/api/accepted-breaks-N.0.txt`, exactly as the check prints it, in the same
-   pull request. An unlisted break fails, and so does a listed break that no longer occurs. The
+   stop existing callers from compiling, so they wait for a major release, or before 1.0.0 a minor release; the
+   check reports `HIDDEN`, but not `ERROR`. Before 1.0.0 the deprecation is optional.
+2. Remove it only in a major release, or before 1.0.0 in a minor release. While `developmentVersion` is a major
+   `N.0.0-SNAPSHOT`, or a `0.N.0-SNAPSHOT` before 1.0.0, every break that the release plan names goes into
+   `<module>/api/accepted-breaks-N.0.txt` or `<module>/api/accepted-breaks-0.N.txt`, exactly as the check prints it,
+   in the same pull request. An unlisted break fails, and so does a listed break that no longer occurs. The
    [release runbook](../release-runbook.md#accepted-breaks) describes the files and how they are deleted after the
    release.
 3. List the removal under `### Removed` in the changelog, with what users move to.

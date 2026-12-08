@@ -29,7 +29,7 @@ simulations of the modules published to Maven local, with no verification metada
 
 ## Moving the pinned core
 
-`coreRevision` is the full SHA of a commit on core's `main`, and `coreVersion` is `1.0.0-dev.` followed by its
+`coreRevision` is the full SHA of a commit on core's `main`, and `coreVersion` is `0.1.0-dev.` followed by its
 first 12 characters. `scripts/install_core.sh` builds that commit with core's own build and verification metadata,
 from the sibling checkout `../random-data-generator-core` (or `RDG_CORE_DIR`) when it has the commit and from GitHub
 otherwise, and installs it to Maven local with a marker that holds the commit and the jar's SHA-256.
@@ -61,7 +61,7 @@ When core is on Maven Central, `coreVersion` becomes that release: the build tak
 ## Moving the pinned java modules
 
 `javaRevision` is the full SHA of a commit on the `main` of random-data-generator-java, and `javaVersion` is
-`1.0.0-dev.` followed by its first 12 characters. Only `examples/kotlin-maven-integrations` and
+`0.1.0-dev.` followed by its first 12 characters. Only `examples/kotlin-maven-integrations` and
 `examples/kotlin-android` use the java modules; no Gradle build of this repository resolves them, so they have no
 trust entry and no checksums here. `scripts/install_java.sh`, which `scripts/verify_examples_local.sh` runs, clones
 that commit from the sibling checkout `../random-data-generator-java` (or `RDG_JAVA_DIR`) or from GitHub, refuses it

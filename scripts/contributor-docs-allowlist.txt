@@ -7,8 +7,10 @@ name RdgArbKt
 name module-info.java
 # The shape of a Central Portal token's username, in the release runbook's table of secrets.
 name VfPXaR
-# Files and directories that a release or a major release line creates.
+# Files and directories that a release, a major line or a 0.N line creates; no accepted-breaks file exists while the
+# development line is 0.1.0-SNAPSHOT.
 name kotlin-dsl/api/accepted-breaks-2.0.txt
+name kotlin-dsl/api/accepted-breaks-0.2.txt
 name kotlin-dsl/api/
 name kotest-extensions/api/
 
