@@ -76,8 +76,9 @@ line** (from 1.0.0; before it, within a `0.N` line). Most rules below exist to p
   `RDG_CORE_REINSTALL=1` and `RDG_JAVA_REINSTALL=1` build them again.
 - **Outside the repository:** the install scripts and `scripts/verify_examples_local.sh` write to
   `~/.m2/repository`, which every checkout and worktree of the family shares. Never run two of them at once.
-- **How long:** the full gate takes seconds when the Gradle build cache holds every task, and a few minutes after a
-  change to a module (CI's test jobs take 2 to 4); `scripts/verify_examples_local.sh` about four more.
+- **How long:** the full gate takes under a minute when the Gradle build cache holds every task, about 20 seconds of
+  it the self-test of the API check, whose checks always run; and a few minutes after a change to a module (CI's test
+  jobs take 2 to 4); `scripts/verify_examples_local.sh` about four more.
 
 ## Repository layout
 
@@ -109,7 +110,7 @@ export JAVA_HOME=/path/to/jdk-21            # the build needs JDK 21+; the code 
 ./gradlew :kotlin-dsl:test --tests '*RdgDslTest'   # iterate on one test class
 ./gradlew :kotlin-dsl:test -PtestJavaVersion=17    # the same tests on Java 17
 ./gradlew spotlessApply                     # format Kotlin, Gradle scripts and docs
-./scripts/pre_commit_check.sh --fast        # quicker loop: no SBOMs, cached tests
+./scripts/pre_commit_check.sh --fast        # quicker loop: no SBOMs, no API check self-test, cached tests
 ./scripts/pre_commit_check.sh               # the full gate; required before every commit
 ./gradlew checkApiCompatibility             # public API against the baseline release
 ```
