@@ -92,8 +92,8 @@ while iterating; run the full gate before every commit. The gate builds no API d
 examples or install the java modules; `scripts/verify_examples_local.sh` does both.
 
 CI (`.github/workflows/continuous-integration-workflow.yml`) runs the same checks split into jobs: the build with the
-tests and coverage on Java 17, 21 and 25 (the Java 25 job starts without a Gradle cache), the API check, and the
-consumer examples. Each job installs the pinned core from a clone of GitHub. The examples job sets
+tests and coverage on Java 17, 21 and 25 (the Java 25 job starts without a Gradle cache), the API check with
+its self-test, and the consumer examples. Each job installs the pinned core from a clone of GitHub. The examples job sets
 `RDG_REQUIRE_ANDROID_SDK` and `RDG_REQUIRE_JAVA17`, so the Android example runs, also with Gradle on Java 17, instead
 of being skipped.
 
