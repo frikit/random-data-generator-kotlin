@@ -162,8 +162,8 @@ Ensure `java -version` reports Java 21+ before running the local checks.
 
 `install_core.sh` builds core from the sibling checkout `../random-data-generator-core` when it has the commit, and
 from GitHub otherwise; it never changes that checkout. `pre_commit_check.sh` runs formatting, Markdown, link and
-documentation-fact checks, compilation, module boundaries, the public API check, release SBOM validation, tests and
-the coverage floor of each module. `verify_examples_local.sh` needs Maven, installs the java modules with
+documentation-fact checks, compilation, module boundaries, the public API check and its self-test, release SBOM
+validation, tests and the coverage floor of each module. `verify_examples_local.sh` needs Maven, installs the java modules with
 `install_java.sh`, and runs the Android example when `ANDROID_HOME` names an Android SDK. See
 [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 

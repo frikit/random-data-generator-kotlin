@@ -81,12 +81,13 @@ each failure against core's changelog:
    pinned build inputs (`verify_build_input_pins.sh`);
 5. compiles main and test code, then checks module boundaries (`verify_module_boundaries.sh`);
 6. runs the public API check (`checkApiCompatibility`) against the committed baseline dumps, or skips it while
-   `apiBaselineVersion` is empty;
+   `apiBaselineVersion` is empty, and then checks the check itself against a baseline dump it records for the run
+   (`verify_api_compatibility_check.sh`);
 7. generates and validates the release SBOMs (`verifyReleaseSboms`);
 8. runs every test, forced to rerun;
 9. verifies the coverage floors, prints the coverage table, and only then fails if a module is under its floor.
 
-`--fast` skips the SBOMs and reuses up-to-date test results. It still installs core and rewrites formatting. Use it
+`--fast` skips the SBOMs and the self-test of the API check, and reuses up-to-date test results. It still installs core and rewrites formatting. Use it
 while iterating; run the full gate before every commit. The gate builds no API documentation, and it does not run the
 examples or install the java modules; `scripts/verify_examples_local.sh` does both.
 
@@ -111,6 +112,7 @@ of being skipped.
 | Compilation | Java 18+ API, a Kotlin feature or standard library API newer than 2.2, a public declaration without an explicit visibility or type, or a core API that changed with the pin | Use Java 17 API and Kotlin 2.2; state the visibility and type; follow core's changelog. |
 | Module boundaries | A package in two published jars, or in a jar and core | Keep each package in one module. |
 | API check | A removed or changed public declaration | Restore it, or follow [removing or changing API](determinism-and-compatibility.md#removing-or-changing-api). |
+| Self-test of the API check | A change to the check in `build.gradle.kts` that alters what it prints or accepts | Read the `FAIL:` line and the Gradle output below it; keep the script's expected messages and the check in step, as the [release runbook](../release-runbook.md#public-api-compatibility) describes. |
 | Tests | A behaviour change, or a value that moved | A moved value is a finding: see [determinism](determinism-and-compatibility.md). |
 | Coverage | A module under its line or branch floor | Test the new code through behaviour; remove code that no input can reach. |
 | Examples: java install | `javaVersion` does not match `javaRevision`, the commit is not on java's `main`, or it pins another core than `coreRevision` | Move the pins in order: core, then java, then this repository. |

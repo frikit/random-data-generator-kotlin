@@ -112,6 +112,20 @@ The baseline is a Kotlin ABI dump committed with the code, not a jar from Maven 
   additions, is turned off.
 - A missing baseline dump for the `apiBaselineVersion` fails the check, with the command that records it.
 
+`./scripts/verify_api_compatibility_check.sh` exercises the check without a release. It moves each `<module>/api/`
+directory to a temporary directory, records the current dumps with `updateKotlinApiBaseline` as version
+`0.0.0-api-check`, and runs the check against them: unchanged, which must pass with no additions in every module, and
+after adding a public class and a member of an existing class to the kotlin-dsl baseline dump, which must fail and
+name both. Against that baseline it then writes `kotlin-dsl/api/accepted-breaks-0.2.txt` or
+`kotlin-dsl/api/accepted-breaks-2.0.txt` for one run each, with `developmentVersion` set on the command line: on a
+`0.2.0-SNAPSHOT` and a `2.0.0-SNAPSHOT` line the check passes only when the file of the line lists every break, and
+fails on an unlisted and on a stale entry; on `0.2.1-SNAPSHOT`, `2.1.0-SNAPSHOT`, `0.0.0-SNAPSHOT` and
+`0.3.0-SNAPSHOT` the file `kotlin-dsl/api/accepted-breaks-0.2.txt` itself fails it. Afterwards it deletes what it
+wrote and puts each `<module>/api/` directory back as it was. The script pins the messages the check prints, so a change to
+them changes the script too. The full pre-commit gate runs it, so the check is known to work before the first release
+sets `apiBaselineVersion`. The script skips itself while an accepted-breaks file has entries, because a build compared
+with itself makes none of them.
+
 A failure names each broken declaration on its own line:
 
 ```text

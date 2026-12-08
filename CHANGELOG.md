@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `scripts/verify_api_compatibility_check.sh` tests the public API check, as core's does: it records the Kotlin ABI
+  dumps as a throwaway baseline and checks that an unchanged API passes, that a removed class and a removed member
+  fail, and that only the listed breaks of a `0.N.0` or major development line are accepted. The full pre-commit gate
+  runs it.
 - `ConfigScope.clock(clock)` sets the configuration's clock. A seeded `rdg<T>()` gave a property named `birthDate`,
   `createdAt` or `updatedAt`, or one under `@Past` or `@Future`, other values on another day and in another default
   time zone, and the DSL had no way to prevent it. With a seed and a fixed clock the values no longer depend on the
