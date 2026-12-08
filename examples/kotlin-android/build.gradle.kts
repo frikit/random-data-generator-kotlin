@@ -9,7 +9,7 @@ extra["rdgVersion"] =
     providers
         .gradleProperty("rdgVersion")
         .orElse(providers.environmentVariable("RDG_VERSION"))
-        .orElse("1.0.0-SNAPSHOT")
+        .orElse("0.1.0-SNAPSHOT")
         .get()
 
 // The random-data-generator-core and random-data-generator-java versions (coreVersion and javaVersion in the
@@ -18,11 +18,11 @@ extra["rdgCoreVersion"] =
     providers
         .gradleProperty("rdgCoreVersion")
         .orElse(providers.environmentVariable("RDG_CORE_VERSION"))
-        .orElse("1.0.0-dev.8b5f659f4bf7")
+        .orElse("0.1.0-dev.8b5f659f4bf7")
         .get()
 extra["rdgJavaVersion"] =
     providers
         .gradleProperty("rdgJavaVersion")
         .orElse(providers.environmentVariable("RDG_JAVA_VERSION"))
-        .orElse("1.0.0-dev.d605dd8dbe68")
+        .orElse("0.1.0-dev.97159bbce90b")
         .get()

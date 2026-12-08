@@ -10,8 +10,8 @@
     <properties>
         <!-- The random-data-generator-core version that the modules were built against (coreVersion in the
              repository's gradle.properties); core versions on its own. -->
-        <rdg.core.version>1.0.0-dev.8b5f659f4bf7</rdg.core.version>
-        <kotlin.version>2.4.21</kotlin.version>
+        <rdg.core.version>0.1.0-dev.8b5f659f4bf7</rdg.core.version>
+        <kotlin.version>2.5.0</kotlin.version>
         <kotlin.compiler.daemon>false</kotlin.compiler.daemon>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

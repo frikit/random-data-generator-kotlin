@@ -1,12 +1,12 @@
 plugins {
-    kotlin("jvm") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
 }
 
 val rdgVersion =
     providers
         .gradleProperty("rdgVersion")
         .orElse(providers.environmentVariable("RDG_VERSION"))
-        .orElse("1.0.0-SNAPSHOT")
+        .orElse("0.1.0-SNAPSHOT")
 
 // The random-data-generator-core version that the modules were built against (coreVersion in the repository's
 // gradle.properties); core versions on its own.
@@ -14,7 +14,7 @@ val rdgCoreVersion =
     providers
         .gradleProperty("rdgCoreVersion")
         .orElse(providers.environmentVariable("RDG_CORE_VERSION"))
-        .orElse("1.0.0-dev.8b5f659f4bf7")
+        .orElse("0.1.0-dev.8b5f659f4bf7")
 
 repositories {
     if (providers.gradleProperty("rdgRepository").orNull != "central") {
