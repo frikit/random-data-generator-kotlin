@@ -38,10 +38,9 @@ packages under `io.github.frikit.rdg`, and new names; [CHANGELOG.md](CHANGELOG.m
   current repository development line: `0.1.0-SNAPSHOT`.
 - Every published module runs on Java 17 or later and is compiled for Kotlin 2.2; building the repository needs JDK
   21 or later.
-- Until random-data-generator-core is on Maven Central, the modules build against the core commit that
-  `coreRevision` in [gradle.properties](gradle.properties) names: `scripts/install_core.sh` builds that commit and
-  installs it to Maven local as `coreVersion`. Two examples also use the java modules at `javaRevision`, which
-  `scripts/install_java.sh` installs the same way.
+- The modules build against random-data-generator-core `0.1.0` from Maven Central, the release that `coreVersion` in
+  [gradle.properties](gradle.properties) names. Two examples also use the random-data-generator-java `0.1.0` modules
+  from Maven Central, the release that `javaVersion` names.
 - CI runs the tests on Java 17, Java 21 and Java 25.
 - Local quality checks are standardized through `./scripts/pre_commit_check.sh`.
 - Will be published to Maven Central under `io.github.frikit`. See [`docs/release-runbook.md`](docs/release-runbook.md)
@@ -155,16 +154,16 @@ shrink within their range.
 Ensure `java -version` reports Java 21+ before running the local checks.
 
 ```bash
-./scripts/install_core.sh          # core at coreRevision, into Maven local
-./scripts/pre_commit_check.sh      # the full gate; it runs install_core.sh too
+./scripts/pre_commit_check.sh      # the full gate
 ./scripts/verify_examples_local.sh # the consumer examples against the locally published modules
 ```
 
-`install_core.sh` builds core from the sibling checkout `../random-data-generator-core` when it has the commit, and
-from GitHub otherwise; it never changes that checkout. `pre_commit_check.sh` runs formatting, Markdown, link and
+The build takes core, at the release that `coreVersion` in [gradle.properties](gradle.properties) names, from Maven
+Central. `pre_commit_check.sh` runs formatting, Markdown, link and
 documentation-fact checks, compilation, module boundaries, the public API check and its self-test, release SBOM
-validation, tests and the coverage floor of each module. `verify_examples_local.sh` needs Maven, installs the java modules with
-`install_java.sh`, and runs the Android example when `ANDROID_HOME` names an Android SDK. See
+validation, tests and the coverage floor of each module. `verify_examples_local.sh` needs Maven, takes the java
+modules at the release that `javaVersion` names from Maven Central, and runs the Android example when `ANDROID_HOME`
+names an Android SDK. See
 [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 
 ## Versioning
