@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
 ### Added
 
 - `scripts/verify_api_compatibility_check.sh` tests the public API check, as core's does: it records the Kotlin ABI
@@ -254,4 +256,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `random-data-generator-kotlin-dsl`, the module that gave the message. It now fails with "has a val and no primary
   constructor to build it through; register a type rule for it".
 
-[Unreleased]: https://github.com/frikit/random-data-generator-kotlin/commits/main
+[Unreleased]: https://github.com/frikit/random-data-generator-kotlin/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/frikit/random-data-generator-kotlin/releases/tag/v0.1.0
