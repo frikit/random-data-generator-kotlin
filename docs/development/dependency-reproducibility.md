@@ -53,7 +53,8 @@ repository. To move core to another release, in one pull request:
 
 A change that needs core behaviour that no release has yet can build against a merged commit of core until that
 release is out. `coreRevision` in `gradle.properties` is then the full SHA of a commit on core's `main`, and
-`coreVersion` is `0.1.0-dev.` followed by its first 12 characters. `scripts/install_core.sh` builds that commit with
+`coreVersion` is `<X.Y.Z>-dev.` followed by its first 12 characters, where `X.Y.Z` is the next release of core: core's
+development line without `-SNAPSHOT`, for example `0.2.0-dev.<sha12>`. `scripts/install_core.sh` builds that commit with
 core's own build and verification metadata, from the sibling checkout `../random-data-generator-core` (or
 `RDG_CORE_DIR`) when it has the commit and from GitHub otherwise, and installs it to Maven local with a marker that
 holds the commit and the jar's SHA-256. `settings.gradle.kts` refuses any other core jar. Such a jar has no fixed
@@ -91,7 +92,8 @@ and run `./scripts/verify_examples_local.sh`.
 
 Until a java release has a change that the examples need, they can use a development build of java instead.
 `javaRevision` is then the full SHA of a commit on the `main` of random-data-generator-java, and `javaVersion` is
-`0.1.0-dev.` followed by its first 12 characters; set both together, and the example defaults as above.
+`<X.Y.Z>-dev.` followed by its first 12 characters, where `X.Y.Z` is the next release of random-data-generator-java
+(for example `0.2.0-dev.<sha12>`); set both together, and the example defaults as above.
 `scripts/install_java.sh`, which `scripts/verify_examples_local.sh` runs, clones that commit from the sibling checkout
 `../random-data-generator-java` (or `RDG_JAVA_DIR`) or from GitHub, refuses it when it builds on another core than
 this repository (another `coreVersion`, or for a core development build another `coreRevision`), builds its three

@@ -48,14 +48,14 @@ done
 # While core is a development build, its version names the commit that scripts/install_core.sh builds.
 if [[ "${CORE_VERSION}" == *-dev.* ]]; then
     [[ "${CORE_REVISION}" =~ ^[0-9a-f]{40}$ ]] || fail "coreRevision must be a full 40-character commit SHA"
-    [[ "${CORE_VERSION}" == "0.1.0-dev.${CORE_REVISION:0:12}" ]] \
-        || fail "coreVersion ${CORE_VERSION} is not 0.1.0-dev.<the first 12 characters of coreRevision>"
+    [[ "${CORE_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dev\.${CORE_REVISION:0:12}$ ]] \
+        || fail "coreVersion ${CORE_VERSION} is not <X.Y.Z>-dev.<the first 12 characters of coreRevision>, with X.Y.Z the next release of core"
 fi
 # The same for the java modules that two consumer examples use (scripts/install_java.sh).
 if [[ "${JAVA_VERSION}" == *-dev.* ]]; then
     [[ "${JAVA_REVISION}" =~ ^[0-9a-f]{40}$ ]] || fail "javaRevision must be a full 40-character commit SHA"
-    [[ "${JAVA_VERSION}" == "0.1.0-dev.${JAVA_REVISION:0:12}" ]] \
-        || fail "javaVersion ${JAVA_VERSION} is not 0.1.0-dev.<the first 12 characters of javaRevision>"
+    [[ "${JAVA_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dev\.${JAVA_REVISION:0:12}$ ]] \
+        || fail "javaVersion ${JAVA_VERSION} is not <X.Y.Z>-dev.<the first 12 characters of javaRevision>, with X.Y.Z the next release of random-data-generator-java"
 fi
 
 # The version that installation docs show: the latest release, or before the first release the version that
