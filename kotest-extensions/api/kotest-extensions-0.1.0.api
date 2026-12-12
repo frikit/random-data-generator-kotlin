@@ -1,0 +1,15 @@
+public final class io/github/frikit/rdg/kotest/RdgArbKt {
+	public static final fun checkAllWithRecipe (Lio/github/frikit/rdg/generator/GeneratorConfig;Lio/kotest/property/Arb;Lio/kotest/property/PropTestConfig;Lkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun checkAllWithRecipe (Lio/github/frikit/rdg/generator/GeneratorConfig;Lkotlin/jvm/functions/Function1;Lio/kotest/property/PropTestConfig;Lkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun checkAllWithRecipe$default (Lio/github/frikit/rdg/generator/GeneratorConfig;Lio/kotest/property/Arb;Lio/kotest/property/PropTestConfig;Lkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun checkAllWithRecipe$default (Lio/github/frikit/rdg/generator/GeneratorConfig;Lkotlin/jvm/functions/Function1;Lio/kotest/property/PropTestConfig;Lkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun rdgArb (Lio/github/frikit/rdg/generator/GeneratorConfig;Lkotlin/jvm/functions/Function1;)Lio/kotest/property/Arb;
+	public static final fun rdgDoubleArb (DD)Lio/kotest/property/Arb;
+	public static final fun rdgIntArb (II)Lio/kotest/property/Arb;
+	public static final fun rdgKotestRecipe (Lio/github/frikit/rdg/generator/GeneratorConfig;)Ljava/lang/String;
+	public static synthetic fun rdgKotestRecipe$default (Lio/github/frikit/rdg/generator/GeneratorConfig;ILjava/lang/Object;)Ljava/lang/String;
+	public static final fun rdgLongArb (JJ)Lio/kotest/property/Arb;
+	public static final fun rdgObjectArb (Ljava/lang/Class;Lkotlin/reflect/KType;Lio/github/frikit/rdg/generator/GeneratorConfig;)Lio/kotest/property/Arb;
+	public static final fun rdgPickArb (Ljava/util/List;)Lio/kotest/property/Arb;
+}
+

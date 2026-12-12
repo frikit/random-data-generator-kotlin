@@ -77,7 +77,7 @@ with Kotlin language and API version 2.2, which reject anything newer, and CI ru
   `apiBaselineVersion` names a release, `./gradlew checkApiCompatibility` compares each module's Kotlin ABI with the
   baseline dump committed under `<module>/api/`. Additions pass; a removed or incompatibly changed declaration fails,
   one line per declaration. Reified inline functions, such as `rdg<T>()`, are not in the dump, so tests and examples
-  protect them. Until the first release there is no baseline, and the check only says so. `check` and the pre-commit
+  protect them. `check` and the pre-commit
   gate run it, and the gate also runs `scripts/verify_api_compatibility_check.sh`, which shows on a baseline of its
   own that the check reports a break. To retire API, deprecate it; see
   [Public API compatibility](docs/release-runbook.md#public-api-compatibility).

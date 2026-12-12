@@ -5,7 +5,7 @@ This folder contains test-based consumer builds of the two modules that this rep
 Kotlin. Two of them also use the java modules (`random-data-generator-junit`, `-jackson` and
 `-spring-boot-starter`).
 
-Default example version: `0.1.0-SNAPSHOT`
+Default example version: `0.2.0-SNAPSHOT`
 
 Each example names up to three versions, since core, the java modules and these modules version on their own. No
 bill of materials covers them, so the scripts pass the versions under test instead of editing the example build

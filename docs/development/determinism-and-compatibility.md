@@ -108,9 +108,8 @@ Everything above decides values. The usual causes:
 ## Public API
 
 `./gradlew checkApiCompatibility` (part of `check` and of the gate) compares each module's Kotlin ABI with the
-release that `apiBaselineVersion` in `gradle.properties` names. Until the first release that property is empty and
-the check only says so; `scripts/verify_api_compatibility_check.sh`, which the full gate runs, then shows that it
-works, against a baseline dump it records for the run. The Kotlin Gradle plugin dumps the ABI of the current code, leaving out `internal`
+release that `apiBaselineVersion` in `gradle.properties` names. `scripts/verify_api_compatibility_check.sh`, which
+the full gate runs, also shows that it reports a break, against a baseline dump it records for the run. The Kotlin Gradle plugin dumps the ABI of the current code, leaving out `internal`
 declarations, and every class and member of the committed baseline `<module>/api/<module>-<apiBaselineVersion>.api`
 must still be there with compatible modifiers. Additions pass; a removed or incompatibly changed declaration fails,
 one line per declaration. A member may move to a supertype, become more visible, or lose `final` or `abstract`, and a

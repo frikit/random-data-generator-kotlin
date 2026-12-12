@@ -1,6 +1,6 @@
 # Kotlin + Android Example (Local Unit Tests)
 
-Uses `io.github.frikit:random-data-generator-kotlin-dsl` at `0.1.0-SNAPSHOT`, `random-data-generator-core` at the
+Uses `io.github.frikit:random-data-generator-kotlin-dsl` at `0.2.0-SNAPSHOT`, `random-data-generator-core` at the
 repository's `coreVersion`, and `random-data-generator-junit` from random-data-generator-java at its `javaVersion`,
 by default for repo-local verification.
 

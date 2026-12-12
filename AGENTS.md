@@ -96,7 +96,7 @@ The user guides of these modules are part of the family documentation site in ra
 
 Files that a tool writes, never edited by hand: `gradle/verification-metadata.xml`
 (`scripts/update_verification_metadata.sh`, see [dependency reproducibility](docs/development/dependency-reproducibility.md)),
-and after the first release the API dumps under `kotlin-dsl/api/` and `kotest-extensions/api/`
+and the API dumps under `kotlin-dsl/api/` and `kotest-extensions/api/`
 (`./gradlew updateKotlinApiBaseline`, see the [release runbook](docs/release-runbook.md)).
 
 Where a number matters (versions, floors), read it from `gradle.properties`, `gradle/libs.versions.toml` or the

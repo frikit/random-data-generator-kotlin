@@ -1,7 +1,7 @@
 # Kotlin Maven Integration Modules Example
 
 Uses `io.github.frikit:random-data-generator-kotlin-dsl` and `random-data-generator-kotest-extensions` at
-`0.1.0-SNAPSHOT`, `random-data-generator-core` at the repository's `coreVersion`, and the java modules at its
+`0.2.0-SNAPSHOT`, `random-data-generator-core` at the repository's `coreVersion`, and the java modules at its
 `javaVersion`, by default for repo-local verification.
 
 This example verifies that the published modules are consumable together from a clean Kotlin Maven build:

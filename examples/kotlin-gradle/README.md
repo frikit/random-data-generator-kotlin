@@ -1,7 +1,7 @@
 # Kotlin + Gradle Example (Test-based)
 
 Uses `io.github.frikit:random-data-generator-kotlin-dsl` and `random-data-generator-kotest-extensions` at
-`0.1.0-SNAPSHOT`, and `random-data-generator-core` at the repository's `coreVersion`, by default for repo-local
+`0.2.0-SNAPSHOT`, and `random-data-generator-core` at the repository's `coreVersion`, by default for repo-local
 verification.
 
 Use the embedded defaults only for repo-local Maven-local checks. For published versions, pass the target versions
