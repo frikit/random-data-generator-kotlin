@@ -32,8 +32,8 @@ explains the setup.
 ## Run
 
 The build needs an Android SDK with platform 36, found through `ANDROID_HOME`. From the repository root,
-`./scripts/verify_examples_local.sh` installs core and the java modules, publishes the modules of this repository to
-Maven local, and runs this example when `ANDROID_HOME` or `ANDROID_SDK_ROOT` names an SDK: once with Gradle on the
+`./scripts/verify_examples_local.sh` installs core and the java modules when `coreVersion` or `javaVersion` names a
+development build, publishes the modules of this repository to Maven local, and runs this example when `ANDROID_HOME` or `ANDROID_SDK_ROOT` names an SDK: once with Gradle on the
 current Java, and again with Gradle on Java 17 when Gradle detects a JDK 17. To run it on its own after that:
 
 ```bash

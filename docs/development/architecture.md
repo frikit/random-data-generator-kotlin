@@ -46,9 +46,9 @@ to core first.
 Core has no Kotlin dependency. What object generation needs to know about Kotlin classes, it gets through its
 `ObjectConstructionAdapter` service interface, which the DSL module implements.
 
-Until core is on Maven Central, the core jar comes from Maven local: `scripts/install_core.sh` builds the commit that
-`coreRevision` names, and `settings.gradle.kts` refuses any other jar.
-[Dependency reproducibility](dependency-reproducibility.md#moving-the-pinned-core) describes the pin.
+The core jar comes from Maven Central. Only while `coreVersion` names a development build does it come from Maven
+local: `scripts/install_core.sh` builds the commit that `coreRevision` names, and `settings.gradle.kts` refuses any
+other jar. [Dependency reproducibility](dependency-reproducibility.md#moving-the-pinned-core) describes both.
 
 ## kotlin-dsl
 

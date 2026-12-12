@@ -72,8 +72,9 @@ Everything above decides values. The usual causes:
 - **A different construction.** A class that `supports` now claims or no longer claims, an optional parameter that
   is now generated or no longer generated, or another annotation source for a parameter changes that class's values.
   So does a member that `requiresValue` now marks or no longer marks, under an `objectNullProbability` above zero.
-- **Another core.** Moving `coreRevision`, and later `coreVersion`, brings core's own changes. A value that moves
-  then is core's change: check core's changelog, and treat a change it does not list as a finding for core.
+- **Another core.** Moving `coreVersion` to another core release, or to a development build, brings core's own
+  changes. A value that moves then is core's change: check core's changelog, and treat a change it does not list as
+  a finding for core.
 
 ## How to check that you changed nothing
 

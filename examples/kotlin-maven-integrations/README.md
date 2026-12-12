@@ -20,8 +20,8 @@ This example verifies that the published modules are consumable together from a 
 
 ## Run
 
-From the repository root, `./scripts/verify_examples_local.sh` installs core and the java modules, publishes the
-modules of this repository to Maven local, and runs this example with the right versions. To run it on its own after
+From the repository root, `./scripts/verify_examples_local.sh` installs core and the java modules when
+`coreVersion` or `javaVersion` names a development build, publishes the modules of this repository to Maven local, and runs this example with the right versions. To run it on its own after
 that:
 
 ```bash

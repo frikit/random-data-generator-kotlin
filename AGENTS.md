@@ -25,7 +25,8 @@ line** (from 1.0.0; before it, within a `0.N` line). Most rules below exist to p
    JDK 21 or later. It rewrites formatting before it checks, so commit what it leaves.
 4. **Never weaken a gate to pass it.** Never lower a coverage floor (`coverageFloors` in `build.gradle.kts`) or a
    test's pinned values to make a build pass, never record a break in the API baseline dump, and never widen the
-   verification metadata's trust beyond the one core entry.
+   verification metadata's trust: it trusts no artifact without a checksum, except core development builds while
+   `coreVersion` names one.
 5. **Never use jqwik.** Property-based tests use Kotest.
 6. **Keep the modules on Java 17 and Kotlin 2.2.** Both modules, main and test code, compile for JVM target 17
    against the Java 17 API (`-Xjdk-release=17`), with Kotlin language and API version 2.2 and `coreLibrariesVersion`
@@ -37,8 +38,9 @@ line** (from 1.0.0; before it, within a `0.N` line). Most rules below exist to p
    `RdgBuilder` builds its configuration, how the Kotest adapters seed a sample, what
    `KotlinPrimaryConstructorAdapter` generates, or anything a user can call.
 8. **Change core in core.** A change that needs new or different core behaviour is a pull request to
-   random-data-generator-core first; this repository then moves `coreRevision` and `coreVersion` to it. Never copy
-   core code here or reach into its `internal` packages.
+   random-data-generator-core first; this repository then moves `coreVersion` to the core release that has it, or
+   until that release pins the merged commit as a development build, which a release of this repository does not
+   accept. Never copy core code here or reach into its `internal` packages.
 9. **Ask before you:** add a dependency or upgrade one yourself (landing a Dependabot pull request
    follows [dependency reproducibility](docs/development/dependency-reproducibility.md#dependabot-updates)),
    change or remove public API, add public API the task did not ask for, change the values an existing
@@ -69,11 +71,14 @@ line** (from 1.0.0; before it, within a `0.N` line). Most rules below exist to p
   example needs an Android SDK in `ANDROID_HOME` (or `ANDROID_SDK_ROOT`); without one it is skipped, unless
   `RDG_REQUIRE_ANDROID_SDK=true`.
 - **Network:** Maven Central and the Gradle Plugin Portal, Google's Maven repository for the Android example, and
-  GitHub when the core or java checkout lacks the pinned commit.
-- **Core and java:** `scripts/install_core.sh` and `scripts/install_java.sh` build them at `coreRevision` and
-  `javaRevision` from the sibling checkouts `../random-data-generator-core` and `../random-data-generator-java` (or
-  `RDG_CORE_DIR`, `RDG_JAVA_DIR`) when they have those commits, else from GitHub, and never touch the checkouts.
-  `RDG_CORE_REINSTALL=1` and `RDG_JAVA_REINSTALL=1` build them again.
+  GitHub when a core or java development build is pinned and the core or java checkout lacks its commit.
+- **Core and java:** the build takes random-data-generator-core from Maven Central, at the release that
+  `coreVersion` names, and the examples take the java modules from Maven Central, at the release that `javaVersion`
+  names. Only while `coreVersion` or `javaVersion` names a development build (`0.1.0-dev.<sha12>`) do
+  `scripts/install_core.sh` and `scripts/install_java.sh` build it at `coreRevision` or `javaRevision`, from the
+  sibling checkout `../random-data-generator-core` or `../random-data-generator-java` (or `RDG_CORE_DIR`,
+  `RDG_JAVA_DIR`) when it has that commit, else from GitHub, without touching the checkout; for a release they do
+  nothing. `RDG_CORE_REINSTALL=1` and `RDG_JAVA_REINSTALL=1` build them again.
 - **Outside the repository:** the install scripts and `scripts/verify_examples_local.sh` write to
   `~/.m2/repository`, which every checkout and worktree of the family shares. Never run two of them at once.
 - **How long:** the full gate takes under a minute when the Gradle build cache holds every task, about 20 seconds of
@@ -90,7 +95,7 @@ line** (from 1.0.0; before it, within a `0.N` line). Most rules below exist to p
 | `scripts/` | The gate and every check it runs, the core and java installers, and maintenance tools |
 | `examples/` | Standalone Gradle, Maven and Android consumer projects run against the locally published modules |
 | `docs/` | Maintainer docs: runbook and these development guides |
-| `gradle.properties` | Versions, the published module list, the pinned core and java modules, and documented facts the checks read |
+| `gradle.properties` | Versions, the published module list, the core and java versions, and documented facts the checks read |
 
 The user guides of these modules are part of the family documentation site in random-data-generator-core.
 
@@ -106,7 +111,6 @@ build files; do not trust a number copied into prose.
 
 ```bash
 export JAVA_HOME=/path/to/jdk-21            # the build needs JDK 21+; the code targets Java 17
-./scripts/install_core.sh                   # core at coreRevision into Maven local; the build needs it
 ./gradlew :kotlin-dsl:test --tests '*RdgDslTest'   # iterate on one test class
 ./gradlew :kotlin-dsl:test -PtestJavaVersion=17    # the same tests on Java 17
 ./gradlew spotlessApply                     # format Kotlin, Gradle scripts and docs
@@ -115,8 +119,8 @@ export JAVA_HOME=/path/to/jdk-21            # the build needs JDK 21+; the code 
 ./gradlew checkApiCompatibility             # public API against the baseline release
 ```
 
-`scripts/verify_examples_local.sh` installs the pinned java modules (`scripts/install_java.sh`), publishes these
-modules to Maven local and runs every consumer example; the Android example needs an Android SDK. CI runs it on each
+`scripts/verify_examples_local.sh` installs the java modules when `javaVersion` names a development build
+(`scripts/install_java.sh`), publishes these modules to Maven local and runs every consumer example; the Android example needs an Android SDK. CI runs it on each
 pull request; run it locally when you change public API, packaging or dependencies, and never run two copies at
 once.
 
@@ -160,18 +164,20 @@ Eight repositories under [github.com/frikit](https://github.com/frikit), checked
 | [random-data-generator-kotlin-examples](https://github.com/frikit/random-data-generator-kotlin-examples) | Showcase projects in Kotlin | core, kotlin |
 | [random-data-generator-scala-examples](https://github.com/frikit/random-data-generator-scala-examples) | Showcase projects in Scala | core, scala |
 
-Until a repository is on Maven Central, the repositories that build against it pin one of its merged commits, as a
-`0.1.0-dev.<sha12>` version that the install scripts build. A change that crosses repositories lands in this order:
-core first, then each repository moves its pin to the merged commit (java before kotlin), the benchmarks and
-`-examples` repositories last. The user guides of every module are on the [documentation site](https://frikit.github.io/random-data-generator-core/).
+A repository builds against the Maven Central releases of the repositories it depends on. Where it needs a repository
+that has no release yet, or a change that is not released yet, it pins a merged commit of that repository, as a
+`0.1.0-dev.<sha12>` version that its install script builds, and moves to the release once it is out. A change that
+crosses repositories lands in this order: core first, then each repository moves to the core release or a pin of the
+merged commit (java before kotlin), the benchmarks and `-examples` repositories last. The user guides of every module are on the [documentation site](https://frikit.github.io/random-data-generator-core/).
 
 ## When you are stuck
 
 - A gate step failed: [testing and the gate](docs/development/testing.md#when-the-gate-fails) lists each step and
   what usually breaks it.
-- The build says Maven local has no core built from `coreRevision`: run `./scripts/install_core.sh`.
-- `scripts/install_java.sh` says the java commit pins another core: the pins move core first, then java, then this
-  repository; see
+- While `coreVersion` names a development build, the build says Maven local has no core built from `coreRevision`:
+  run `./scripts/install_core.sh`.
+- While `javaVersion` names a development build, `scripts/install_java.sh` says the java commit pins another core:
+  core moves first, then java, then this repository; see
   [dependency reproducibility](docs/development/dependency-reproducibility.md#moving-the-pinned-java-modules).
 - A property test fails for one seed only: Kotest prints that seed; run the test again with
   `PropTestConfig(seed = <seed>)` and fix the cause. Never pin another seed to make it pass.

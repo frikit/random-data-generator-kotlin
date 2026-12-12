@@ -20,8 +20,8 @@ explicitly.
 
 ## Run
 
-From the repository root, `./scripts/verify_examples_local.sh` installs core, publishes the modules to Maven local
-and runs this example with the right versions. To run it on its own after that:
+From the repository root, `./scripts/verify_examples_local.sh` publishes the modules to Maven local, after it
+installs core if `coreVersion` names a development build, and runs this example with the right versions. To run it on its own after that:
 
 ```bash
 cd examples/kotlin-gradle

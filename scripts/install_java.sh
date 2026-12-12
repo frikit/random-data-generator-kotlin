@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Installs the random-data-generator-java modules (jackson, junit, spring-boot-starter) at javaRevision
-# (gradle.properties) to Maven local as javaVersion, the development version 0.1.0-dev.<first 12 characters of
-# javaRevision>, for the two consumer examples that use them, until they are on Maven Central. No Gradle build of this
-# repository resolves them. It builds a fresh clone of that commit: the sibling checkout
+# While javaVersion (gradle.properties) is a development version, 0.1.0-dev.<first 12 characters of javaRevision>,
+# installs the random-data-generator-java modules (jackson, junit, spring-boot-starter) at javaRevision to Maven local
+# as javaVersion, for the two consumer examples that use them; for a java release from Maven Central it does nothing.
+# No Gradle build of this repository resolves them. It builds a fresh clone of that commit: the sibling checkout
 # ${RDG_JAVA_DIR:-../random-data-generator-java} when it has the commit, else GitHub. The checkout itself is never
 # touched. The java repository's own build and verification metadata produce the jars.
 #
-# The java modules depend on the core commit that the java repository pins, and an example cannot take two core
-# versions, so the java commit must pin the same coreRevision as this repository: core moves first, then java, then
-# this repository.
+# The java modules depend on the core that the java repository names, and an example cannot take two core versions,
+# so the java commit must name the same coreVersion as this repository, and for a core development build the same
+# coreRevision: core moves first, then java, then this repository.
 #
 # It records the commit and each jar's SHA-256 next to the jar, and installs again when either differs, so a jar
 # installed some other way is never used.

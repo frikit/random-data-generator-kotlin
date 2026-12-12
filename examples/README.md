@@ -24,7 +24,8 @@ builds read the environment variables; the Maven builds take only the `-D` prope
 
 - verifies Java 21+
 - installs core at `coreRevision` and the java modules at `javaRevision` to Maven local, with
-  `scripts/install_core.sh` and `scripts/install_java.sh`
+  `scripts/install_core.sh` and `scripts/install_java.sh`, when `coreVersion` or `javaVersion` names a development
+  build; a release comes from Maven Central
 - publishes the `random-data-generator-*` artifacts of this repository to Maven local
 - runs the Kotlin Gradle, Kotlin Maven and Kotlin Maven integration examples against them, with `coreVersion` and
   `javaVersion`
