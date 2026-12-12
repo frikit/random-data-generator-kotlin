@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# While javaVersion (gradle.properties) is a development version, 0.1.0-dev.<first 12 characters of javaRevision>,
+# While javaVersion (gradle.properties) is a development version, <X.Y.Z>-dev.<first 12 characters of javaRevision>
+# with X.Y.Z the next release of random-data-generator-java (for example 0.2.0-dev.<sha12>),
 # installs the random-data-generator-java modules (jackson, junit, spring-boot-starter) at javaRevision to Maven local
 # as javaVersion, for the two consumer examples that use them; for a java release from Maven Central it does nothing.
 # No Gradle build of this repository resolves them. It builds a fresh clone of that commit: the sibling checkout
@@ -35,8 +36,9 @@ if [[ ! "$java_revision" =~ ^[0-9a-f]{40}$ ]]; then
   echo "javaRevision in gradle.properties must be a full 40-character commit SHA, not '$java_revision'." >&2
   exit 1
 fi
-if [[ "$java_version" != "0.1.0-dev.${java_revision:0:12}" ]]; then
-  echo "javaVersion $java_version must be 0.1.0-dev.${java_revision:0:12}, named after javaRevision." >&2
+if [[ ! "$java_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dev\.${java_revision:0:12}$ ]]; then
+  echo "javaVersion $java_version must be <X.Y.Z>-dev.${java_revision:0:12}, with X.Y.Z the next release of" >&2
+  echo "random-data-generator-java, named after javaRevision." >&2
   exit 1
 fi
 
