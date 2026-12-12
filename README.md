@@ -35,7 +35,7 @@ packages under `io.github.frikit.rdg`, and new names; [CHANGELOG.md](CHANGELOG.m
 ## Current status
 
 - The latest released version is `0.1.0`. Before 1.0.0 a minor release may change the API and seeded output;
-  current repository development line: `0.1.0-SNAPSHOT`.
+  current repository development line: `0.2.0-SNAPSHOT`.
 - Every published module runs on Java 17 or later and is compiled for Kotlin 2.2; building the repository needs JDK
   21 or later.
 - The modules build against random-data-generator-core `0.1.0` from Maven Central, the release that `coreVersion` in

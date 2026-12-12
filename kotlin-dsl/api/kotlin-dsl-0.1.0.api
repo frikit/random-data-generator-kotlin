@@ -1,0 +1,40 @@
+public final class io/github/frikit/rdg/dsl/ConfigScope {
+	public final fun clock (Ljava/time/Clock;)V
+	public final fun collectionSize (II)V
+	public final fun constructionPolicy (Lio/github/frikit/rdg/generator/object/ObjectConstructionPolicy;)V
+	public final fun generationReportListener (Lio/github/frikit/rdg/generator/report/GenerationReportListener;)V
+	public final fun generationReportParentsFirst (Z)V
+	public final fun locale (Ljava/util/Locale;)V
+	public final fun objectMaxDepth (I)V
+	public final fun objectUniqueFields ([Ljava/lang/String;)V
+	public final fun seed (J)V
+	public final fun seed (Ljava/lang/String;)V
+	public final fun stringLength (II)V
+}
+
+public final class io/github/frikit/rdg/dsl/RdgBuilder {
+	public final fun config (Lio/github/frikit/rdg/generator/GeneratorConfig;Lkotlin/jvm/functions/Function1;)V
+	public final fun config (Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun config$default (Lio/github/frikit/rdg/dsl/RdgBuilder;Lio/github/frikit/rdg/generator/GeneratorConfig;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public final fun exclude (Ljava/lang/String;)V
+	public final fun exclude (Lkotlin/reflect/KProperty1;)V
+	public final fun generator ()Lio/github/frikit/rdg/generator/Generator;
+	public final fun maxDepth (I)V
+	public final fun rule (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public final fun rule (Lkotlin/reflect/KProperty1;Lkotlin/jvm/functions/Function1;)V
+	public final fun ruleForType (Ljava/lang/Class;Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class io/github/frikit/rdg/dsl/RdgDslKt {
+	public static final fun rdgBuilder (Ljava/lang/Class;Lkotlin/reflect/KType;)Lio/github/frikit/rdg/dsl/RdgBuilder;
+	public static final fun rdgConfig (Lio/github/frikit/rdg/generator/GeneratorConfig;Lkotlin/jvm/functions/Function1;)Lio/github/frikit/rdg/generator/GeneratorConfig;
+	public static final fun rdgConfig (Lkotlin/jvm/functions/Function1;)Lio/github/frikit/rdg/generator/GeneratorConfig;
+}
+
+public abstract interface annotation class io/github/frikit/rdg/dsl/RdgDslMarker : java/lang/annotation/Annotation {
+}
+
+public final class io/github/frikit/rdg/dsl/RuleScope {
+	public final fun getRandom ()Ljava/util/Random;
+}
+

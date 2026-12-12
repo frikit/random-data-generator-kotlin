@@ -11,15 +11,15 @@ apply to every change.
 
 Generators, configuration, seeding, recipes and object generation live in
 [random-data-generator-core](https://github.com/frikit/random-data-generator-core). A change that needs new or
-different core behaviour is a pull request to core first; this repository then moves its pinned core to it, as
-[moving the pinned core](docs/development/dependency-reproducibility.md#moving-the-pinned-core) describes.
+different core behaviour is a pull request to core first; this repository then moves `coreVersion` to the core release
+that has it, as [moving the pinned core](docs/development/dependency-reproducibility.md#moving-the-pinned-core)
+describes.
 
 ## Prerequisites
 
 - **Java 21** (Temurin recommended) to build
 - The included Gradle wrapper
-- `git`, and network access to GitHub unless checkouts of random-data-generator-core and random-data-generator-java
-  sit next to this one
+- `git`, and network access to Maven Central
 - Maven (`mvn`) to run the consumer examples
 - For the Android example only: an Android SDK with platform 36, named by `ANDROID_HOME` or `ANDROID_SDK_ROOT`, and a
   JDK 17 that Gradle detects
@@ -29,18 +29,20 @@ Verify your setup:
 ```bash
 java -version   # must report 21+
 ./gradlew --version
-./scripts/install_core.sh
 ```
 
-Until core is on Maven Central, the build uses the core commit that `coreRevision` in `gradle.properties` names.
-`./scripts/install_core.sh` builds that commit and installs it to Maven local; the build stops with a message when
-it is missing. The pre-commit gate and CI run the script themselves. The build, the script and
-`scripts/verify_module_boundaries.sh` look for core in the default Maven local repository, `~/.m2/repository`, so a
-`-Dmaven.repo.local` option or a `<localRepository>` in `~/.m2/settings.xml` that moves it is not supported.
+The build takes random-data-generator-core from Maven Central, at the release that `coreVersion` in
+`gradle.properties` names. Only while `coreVersion` names a development build does it use the core commit that
+`coreRevision` names: `./scripts/install_core.sh` then builds that commit, from a sibling checkout or GitHub, and
+installs it to Maven local, and the build stops with a message when it is missing. The pre-commit gate and CI run the
+script themselves; for a release it does nothing. The build, the script and `scripts/verify_module_boundaries.sh`
+look for a development build in the default Maven local repository, `~/.m2/repository`, so a `-Dmaven.repo.local`
+option or a `<localRepository>` in `~/.m2/settings.xml` that moves it is not supported.
 
-Two examples also use the java modules (`random-data-generator-junit`, `-jackson` and `-spring-boot-starter`). No
-build of this repository resolves them; `./scripts/install_java.sh`, which `scripts/verify_examples_local.sh` runs,
-builds them from the java commit that `javaRevision` names.
+Two examples also use the java modules (`random-data-generator-junit`, `-jackson` and `-spring-boot-starter`), at
+the release from Maven Central that `javaVersion` names. No build of this repository resolves them. Only while
+`javaVersion` names a development build does `./scripts/install_java.sh`, which `scripts/verify_examples_local.sh`
+runs, build them from the java commit that `javaRevision` names.
 
 The published modules run on Java 17 or later and are read by Kotlin 2.2 compilers, so their main and test code keeps
 to the Java 17 API and to Kotlin 2.2: the JDK 21 build compiles them for JVM target 17 with `-Xjdk-release=17` and
@@ -57,7 +59,7 @@ with Kotlin language and API version 2.2, which reject anything newer, and CI ru
    ./scripts/pre_commit_check.sh
    ```
 
-   The full gate installs the pinned core, applies formatting and license headers, then verifies formatting,
+   The full gate installs core when `coreVersion` names a development build, applies formatting and license headers, then verifies formatting,
    Markdown formatting and links, documentation facts, pinned build inputs, compilation, module boundaries, public
    API compatibility, release SBOMs, all tests (forced to rerun), and the coverage floor of each module.
 
@@ -77,7 +79,7 @@ with Kotlin language and API version 2.2, which reject anything newer, and CI ru
   `apiBaselineVersion` names a release, `./gradlew checkApiCompatibility` compares each module's Kotlin ABI with the
   baseline dump committed under `<module>/api/`. Additions pass; a removed or incompatibly changed declaration fails,
   one line per declaration. Reified inline functions, such as `rdg<T>()`, are not in the dump, so tests and examples
-  protect them. Until the first release there is no baseline, and the check only says so. `check` and the pre-commit
+  protect them. `check` and the pre-commit
   gate run it, and the gate also runs `scripts/verify_api_compatibility_check.sh`, which shows on a baseline of its
   own that the check reports a break. To retire API, deprecate it; see
   [Public API compatibility](docs/release-runbook.md#public-api-compatibility).
@@ -88,8 +90,8 @@ with Kotlin language and API version 2.2, which reject anything newer, and CI ru
 - **Documentation**: the pre-commit gate and CI check Markdown formatting, repository links, and the version and
   module facts in `gradle.properties`.
 - **Dependency integrity**: dependencies resolve against reviewed SHA-256 checksums in
-  `gradle/verification-metadata.xml`; its only trust entry covers the core development builds that
-  `scripts/install_core.sh` makes. See [dependency reproducibility](docs/development/dependency-reproducibility.md)
+  `gradle/verification-metadata.xml`, which trusts no artifact without one; only while `coreVersion` names a core
+  development build does a trust entry cover the builds that `scripts/install_core.sh` makes. See [dependency reproducibility](docs/development/dependency-reproducibility.md)
   for updating it, including for Dependabot pull requests.
 - **Formatting**: Spotless formats Kotlin sources and Gradle scripts with [ktlint](https://pinterest.github.io/ktlint/),
   in the modules and in the examples, and applies the MIT license header from `LICENSE_HEADER` to Kotlin sources;
@@ -107,10 +109,12 @@ example against the locally published modules, the Android example included.
 
 These scripts are run by hand; only `install_core.sh` is also part of the pre-commit gate.
 
-- `scripts/install_core.sh` installs core at `coreRevision` to Maven local; `RDG_CORE_DIR` names another core
-  checkout, and `RDG_CORE_REINSTALL=1` rebuilds it.
-- `scripts/install_java.sh` installs the java modules at `javaRevision` to Maven local for the examples;
-  `RDG_JAVA_DIR` names another java checkout, and `RDG_JAVA_REINSTALL=1` rebuilds them.
+- `scripts/install_core.sh` installs core at `coreRevision` to Maven local while `coreVersion` names a development
+  build, and does nothing for a release; `RDG_CORE_DIR` names another core checkout, and `RDG_CORE_REINSTALL=1`
+  rebuilds it.
+- `scripts/install_java.sh` installs the java modules at `javaRevision` to Maven local for the examples while
+  `javaVersion` names a development build, and does nothing for a release; `RDG_JAVA_DIR` names another java
+  checkout, and `RDG_JAVA_REINSTALL=1` rebuilds them.
 - `scripts/update_verification_metadata.sh` records checksums for the CI and pre-commit task graphs after a
   dependency update.
 - `scripts/fix_dependabot_pr.sh <pull-request-number>` runs that update for a Dependabot branch in a temporary

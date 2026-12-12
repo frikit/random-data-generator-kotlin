@@ -5,7 +5,7 @@ This folder contains test-based consumer builds of the two modules that this rep
 Kotlin. Two of them also use the java modules (`random-data-generator-junit`, `-jackson` and
 `-spring-boot-starter`).
 
-Default example version: `0.1.0-SNAPSHOT`
+Default example version: `0.2.0-SNAPSHOT`
 
 Each example names up to three versions, since core, the java modules and these modules version on their own. No
 bill of materials covers them, so the scripts pass the versions under test instead of editing the example build
@@ -24,7 +24,8 @@ builds read the environment variables; the Maven builds take only the `-D` prope
 
 - verifies Java 21+
 - installs core at `coreRevision` and the java modules at `javaRevision` to Maven local, with
-  `scripts/install_core.sh` and `scripts/install_java.sh`
+  `scripts/install_core.sh` and `scripts/install_java.sh`, when `coreVersion` or `javaVersion` names a development
+  build; a release comes from Maven Central
 - publishes the `random-data-generator-*` artifacts of this repository to Maven local
 - runs the Kotlin Gradle, Kotlin Maven and Kotlin Maven integration examples against them, with `coreVersion` and
   `javaVersion`

@@ -22,8 +22,8 @@ The Kotlin DSL builds data classes, sealed classes and `@JvmInline` value classe
 
 ## Run
 
-From the repository root, `./scripts/verify_examples_local.sh` installs core to Maven local and runs this example
-with the right version. To run it on its own after that:
+From the repository root, `./scripts/verify_examples_local.sh` runs this example with the right version, after it
+installs core to Maven local if `coreVersion` names a development build. To run it on its own after that:
 
 ```bash
 cd examples/kotlin-maven
