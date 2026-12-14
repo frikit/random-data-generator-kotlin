@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # While javaVersion (gradle.properties) is a development version, <X.Y.Z>-dev.<first 12 characters of javaRevision>
-# with X.Y.Z the next release of random-data-generator-java (for example 0.2.0-dev.<sha12>),
+# with X.Y.Z the next release of random-data-generator-java (for example 0.3.0-dev.<sha12>),
 # installs the random-data-generator-java modules (jackson, junit, spring-boot-starter) at javaRevision to Maven local
 # as javaVersion, for the two consumer examples that use them; for a java release from Maven Central it does nothing.
 # No Gradle build of this repository resolves them. It builds a fresh clone of that commit: the sibling checkout
