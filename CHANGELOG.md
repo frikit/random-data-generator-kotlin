@@ -6,8 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
 ### Changed
 
+- Nothing a user can notice: the public API, the seeded output and the published jars' code are the same as in
+  0.1.0. Only the build checks and the documentation changed.
 - The modules build against random-data-generator-core 0.2.0 (`io.github.frikit:random-data-generator-core:0.2.0`)
   from Maven Central, whose public API and seeded output are the same as in 0.1.0, and the examples use
   random-data-generator-java 0.2.0, which builds on the same core.
@@ -262,5 +266,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `random-data-generator-kotlin-dsl`, the module that gave the message. It now fails with "has a val and no primary
   constructor to build it through; register a type rule for it".
 
-[Unreleased]: https://github.com/frikit/random-data-generator-kotlin/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/frikit/random-data-generator-kotlin/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/frikit/random-data-generator-kotlin/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/frikit/random-data-generator-kotlin/releases/tag/v0.1.0
