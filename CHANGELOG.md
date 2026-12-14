@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The modules build against random-data-generator-core 0.2.0 (`io.github.frikit:random-data-generator-core:0.2.0`)
+  from Maven Central, whose public API and seeded output are the same as in 0.1.0, and the examples use
+  random-data-generator-java 0.2.0, which builds on the same core.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added

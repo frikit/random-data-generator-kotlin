@@ -38,8 +38,8 @@ packages under `io.github.frikit.rdg`, and new names; [CHANGELOG.md](CHANGELOG.m
   current repository development line: `0.2.0-SNAPSHOT`.
 - Every published module runs on Java 17 or later and is compiled for Kotlin 2.2; building the repository needs JDK
   21 or later.
-- The modules build against random-data-generator-core `0.1.0` from Maven Central, the release that `coreVersion` in
-  [gradle.properties](gradle.properties) names. Two examples also use the random-data-generator-java `0.1.0` modules
+- The modules build against random-data-generator-core `0.2.0` from Maven Central, the release that `coreVersion` in
+  [gradle.properties](gradle.properties) names. Two examples also use the random-data-generator-java `0.2.0` modules
   from Maven Central, the release that `javaVersion` names.
 - CI runs the tests on Java 17, Java 21 and Java 25.
 - Local quality checks are standardized through `./scripts/pre_commit_check.sh`.
