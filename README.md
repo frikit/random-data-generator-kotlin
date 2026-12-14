@@ -34,12 +34,12 @@ packages under `io.github.frikit.rdg`, and new names; [CHANGELOG.md](CHANGELOG.m
 
 ## Current status
 
-- The latest released version is `0.1.0`. Before 1.0.0 a minor release may change the API and seeded output;
+- The latest released version is `0.2.0`. Before 1.0.0 a minor release may change the API and seeded output;
   current repository development line: `0.2.0-SNAPSHOT`.
 - Every published module runs on Java 17 or later and is compiled for Kotlin 2.2; building the repository needs JDK
   21 or later.
-- The modules build against random-data-generator-core `0.1.0` from Maven Central, the release that `coreVersion` in
-  [gradle.properties](gradle.properties) names. Two examples also use the random-data-generator-java `0.1.0` modules
+- The modules build against random-data-generator-core `0.2.0` from Maven Central, the release that `coreVersion` in
+  [gradle.properties](gradle.properties) names. Two examples also use the random-data-generator-java `0.2.0` modules
   from Maven Central, the release that `javaVersion` names.
 - CI runs the tests on Java 17, Java 21 and Java 25.
 - Local quality checks are standardized through `./scripts/pre_commit_check.sh`.
@@ -61,8 +61,8 @@ with; keep your other Kotest modules on that version. The coordinates below are 
 
 ```kotlin
 dependencies {
-    testImplementation("io.github.frikit:random-data-generator-kotlin-dsl:0.1.0")
-    testImplementation("io.github.frikit:random-data-generator-kotest-extensions:0.1.0")
+    testImplementation("io.github.frikit:random-data-generator-kotlin-dsl:0.2.0")
+    testImplementation("io.github.frikit:random-data-generator-kotest-extensions:0.2.0")
 }
 ```
 
@@ -70,7 +70,7 @@ dependencies {
 <dependency>
   <groupId>io.github.frikit</groupId>
   <artifactId>random-data-generator-kotlin-dsl</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
   <scope>test</scope>
 </dependency>
 ```
